@@ -1,11 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { CODING_LABS_API_BASE_URL } from '../../../../../src/app/features/coding-labs/config/coding-labs.config';
-import { CodingLabsStore, DraftEvent } from '../../../../../src/app/features/coding-labs/state/coding-labs.store';
+import {
+  CodingLabsStore,
+  DraftEvent,
+} from '../../../../../src/app/features/coding-labs/state/coding-labs.store';
 
 describe('Coding labs singleton store', () => {
   let store: CodingLabsStore;
@@ -44,10 +44,7 @@ describe('Coding labs singleton store', () => {
     expect(publish.request.body.expectedContentHash).toBe('new');
     expect(publish.request.withCredentials).toBeTrue();
     publish.flush({ contentHash: 'new', isDraft: false });
-    expect(events.map((event) => event.kind)).toEqual([
-      'saved',
-      'published',
-    ]);
+    expect(events.map((event) => event.kind)).toEqual(['saved', 'published']);
   });
 
   it('does not verify after a failed save', () => {
@@ -58,12 +55,7 @@ describe('Coding labs singleton store', () => {
         expectedContentHash: 'old',
       })
       .subscribe({ error: () => (failed = true) });
-    http
-      .expectOne(url)
-      .flush(
-        { message: 'Conflict' },
-        { status: 409, statusText: 'Conflict' }
-      );
+    http.expectOne(url).flush({ message: 'Conflict' }, { status: 409, statusText: 'Conflict' });
     http.expectNone(url + '/verify');
     expect(failed).toBeTrue();
   });
@@ -81,9 +73,7 @@ describe('Coding labs singleton store', () => {
         error: () => (failed = true),
       });
     http.expectOne(url).flush({ contentHash: 'saved' });
-    http
-      .expectOne(url + '/verify')
-      .flush({}, { status: 500, statusText: 'Failed' });
+    http.expectOne(url + '/verify').flush({}, { status: 500, statusText: 'Failed' });
     expect(events[0]).toEqual(
       jasmine.objectContaining({
         kind: 'saved',
@@ -96,14 +86,14 @@ describe('Coding labs singleton store', () => {
   it('clears failed resource state and allows a retry', () => {
     store.loadCatalog({}).subscribe({ error: () => {} });
     http
-      .expectOne('/api/labs-test/labs')
+      .expectOne('/api/labs-test/labs?limit=100&skip=0')
       .flush({}, { status: 500, statusText: 'Failed' });
     expect(store.catalog.loading()).toBeFalse();
     expect(store.catalog.error()).toBeTruthy();
     store.loadCatalog({ q: 'retry' }).subscribe();
     expect(store.catalog.error()).toBeNull();
     expect(store.catalog.loading()).toBeTrue();
-    http.expectOne('/api/labs-test/labs?q=retry').flush([]);
+    http.expectOne('/api/labs-test/labs?q=retry&limit=100&skip=0').flush([]);
     expect(store.catalog.data()).toEqual([]);
     expect(store.catalog.loading()).toBeFalse();
   });
@@ -112,9 +102,7 @@ describe('Coding labs singleton store', () => {
     http
       .expectOne('/api/labs-test/labs/lab')
       .flush({ _id: 'lab', currentDraftVersionId: 'draft' });
-    http
-      .expectOne('/api/labs-test/labs/lab/versions')
-      .flush([{ _id: 'draft', isDraft: true }]);
+    http.expectOne('/api/labs-test/labs/lab/versions').flush([{ _id: 'draft', isDraft: true }]);
     const request = http.expectOne(url);
     expect(request.request.method).toBe('GET');
     request.flush({ _id: 'draft' });
@@ -126,13 +114,28 @@ describe('Coding labs singleton store', () => {
     http
       .expectOne('/api/labs-test/labs/lab')
       .flush({ _id: 'lab', currentDraftVersionId: 'old' });
-    http
-      .expectOne('/api/labs-test/labs/lab/versions')
-      .flush([{ _id: 'old', isDraft: false }]);
+    http.expectOne('/api/labs-test/labs/lab/versions').flush([{ _id: 'old', isDraft: false }]);
     const request = http.expectOne(url);
     expect(request.request.method).toBe('POST');
     expect(request.request.body.createdBy).toBeTruthy();
     request.flush({ _id: 'fresh', isDraft: true });
     expect(store.editor.data()?.version._id).toBe('fresh');
+  });
+
+  it('includes records beyond the first server batch', () => {
+    store.loadCatalog({ tag: 'arrays' }).subscribe();
+    http
+      .expectOne('/api/labs-test/labs?tag=arrays&limit=100&skip=0')
+      .flush(Array.from({ length: 100 }, (_, i) => ({ _id: String(i) })));
+    http
+      .expectOne('/api/labs-test/labs?tag=arrays&limit=100&skip=100')
+      .flush([{ _id: 'last' }]);
+    expect(store.catalog.data()?.length).toBe(101);
+  });
+  it('does not create or open a draft for an archived lab', () => {
+    store.openDraft('lab').subscribe({ error: () => {} });
+    http.expectOne('/api/labs-test/labs/lab').flush({ status: 'archived' });
+    http.expectOne('/api/labs-test/labs/lab/versions').flush([]);
+    expect(store.editor.error()).toContain('archived');
   });
 });

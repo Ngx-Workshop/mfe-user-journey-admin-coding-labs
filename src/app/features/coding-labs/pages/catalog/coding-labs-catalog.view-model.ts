@@ -1,25 +1,12 @@
-import {
-  computed,
-  DestroyRef,
-  inject,
-  Injectable,
-  signal,
-} from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder } from '@angular/forms';
-import { MatSnackBar } from '@angular/material/snack-bar';
+
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-  catchError,
-  debounceTime,
-  EMPTY,
-  finalize,
-  Subject,
-  switchMap,
-} from 'rxjs';
-import { LabEntity } from '../../models/coding-labs.models';
+import { catchError, debounceTime, EMPTY, of, Subject, switchMap } from 'rxjs';
+import { LabEntity, LabVersionEntity } from '../../models/coding-labs.models';
 import { CodingLabsStore } from '../../state/coding-labs.store';
-import { entityId, labStatus } from '../../utils/lab-entity.utils';
+import { entityId } from '../../utils/lab-entity.utils';
 
 @Injectable()
 export class CodingLabsCatalogViewModel {
@@ -28,7 +15,6 @@ export class CodingLabsCatalogViewModel {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly snackBar = inject(MatSnackBar);
 
   readonly filtersForm = this.fb.group({
     workshopId: this.fb.control(''),
@@ -37,7 +23,42 @@ export class CodingLabsCatalogViewModel {
     q: this.fb.control(''),
   });
 
-  readonly archivingId = signal('');
+  readonly page = signal(0);
+  readonly ascending = signal(false);
+  readonly pageSize = 7;
+  readonly pageCount = computed(() => Math.ceil(this.labs().length / this.pageSize));
+  readonly visible = computed(() => {
+    const start = this.page() * this.pageSize;
+    const rows = this.ascending() ? [...this.labs()].reverse() : this.labs();
+    return rows.slice(start, start + this.pageSize);
+  });
+  readonly selected = signal<LabEntity | null>(null);
+  readonly versions = signal<LabVersionEntity[]>([]);
+  readonly draft = computed(() =>
+    this.versions().find(
+      (v) => v.isDraft && entityId(v) === this.selected()?.currentDraftVersionId
+    )
+  );
+  readonly release = computed(() =>
+    this.versions().find((v) => entityId(v) === this.selected()?.latestPublishedVersionId)
+  );
+  private readonly selection = new Subject<string>();
+  select(lab: LabEntity) {
+    this.selected.set(lab);
+    this.versions.set([]);
+    this.selection.next(entityId(lab));
+  }
+  showPage(index: number) {
+    this.page.set(index);
+    const first = this.visible()[0];
+    if (first) this.select(first);
+    else this.selected.set(null);
+  }
+  sort() {
+    this.ascending.update((v) => !v);
+    this.showPage(0);
+  }
+
   readonly labs = computed(() => this.store.catalog.data() ?? []);
   readonly loading = this.store.catalog.loading;
   readonly error = this.store.catalog.error;
@@ -45,30 +66,32 @@ export class CodingLabsCatalogViewModel {
   private readonly refresh = new Subject<void>();
 
   constructor() {
+    this.selection
+      .pipe(
+        switchMap((id) => this.store.versionsFor(id).pipe(catchError(() => of([])))),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((v) => this.versions.set(v));
     this.refresh
       .pipe(
         switchMap(() =>
-          this.store
-            .loadCatalog(this.toQueryParams())
-            .pipe(catchError(() => EMPTY))
+          this.store.loadCatalog(this.toQueryParams()).pipe(catchError(() => EMPTY))
         ),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe();
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
-        this.filtersForm.patchValue(
-          {
-            workshopId: params.get('workshopId') ?? '',
-            status: params.get('status') ?? '',
-            tag: params.get('tag') ?? '',
-            q: params.get('q') ?? '',
-          },
-          { emitEvent: false }
-        );
-        this.reload();
-      });
+      .subscribe(() => this.showPage(0));
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.filtersForm.patchValue(
+        {
+          workshopId: params.get('workshopId') ?? '',
+          status: params.get('status') ?? '',
+          tag: params.get('tag') ?? '',
+          q: params.get('q') ?? '',
+        },
+        { emitEvent: false }
+      );
+      this.reload();
+    });
 
     this.filtersForm.valueChanges
       .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
@@ -82,50 +105,12 @@ export class CodingLabsCatalogViewModel {
   }
 
   reload(): void {
+    this.selected.set(null);
     this.refresh.next();
   }
 
-  archive(lab: LabEntity): void {
-    const id = entityId(lab);
-    if (!id || this.archivingId()) return;
-
-    const confirmed = confirm(`Archive lab \"${lab.title ?? id}\"?`);
-    if (!confirmed) return;
-
-    this.archivingId.set(id);
-    this.store
-      .archiveLab(id)
-      .pipe(
-        finalize(() => this.archivingId.set('')),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: () => {
-          this.snackBar.open('Lab archived', 'Dismiss', {
-            duration: 2400,
-          });
-          this.reload();
-        },
-        error: () => {
-          this.snackBar.open('Failed to archive lab', 'Dismiss', {
-            duration: 3000,
-          });
-        },
-      });
-  }
-
-  trackLab(lab: LabEntity): string {
-    return entityId(lab);
-  }
-
-  toStatus(lab: LabEntity) {
-    return labStatus(lab);
-  }
-
   hasFilters(): boolean {
-    return Object.values(this.filtersForm.getRawValue()).some(
-      Boolean
-    );
+    return Object.values(this.filtersForm.getRawValue()).some(Boolean);
   }
 
   clearFilters(): void {

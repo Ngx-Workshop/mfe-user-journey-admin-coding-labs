@@ -21,12 +21,8 @@ const draft: LabVersionEntity = {
   promptMarkdown: 'Add values',
   starterCode: 'function solve(x) {}',
   hints: [],
-  sampleTests: [
-    { kind: 'io', name: 'sample', input: [1], expected: 1 },
-  ],
-  hiddenTests: [
-    { kind: 'io', name: 'hidden', input: [], expected: 0 },
-  ],
+  sampleTests: [{ kind: 'io', name: 'sample', input: [1], expected: 1 }],
+  hiddenTests: [{ kind: 'io', name: 'hidden', input: [], expected: 0 }],
   runner: { timeoutMs: 2000, memoryMb: 128, entryFnName: 'solve' },
   referenceSolution: { code: 'function solve(x) { return 0; }' },
 };
@@ -36,26 +32,20 @@ describe('Editor view model', () => {
   let api: { [key: string]: jasmine.Spy };
   beforeEach(() => {
     api = {
-      getLab: jasmine
-        .createSpy()
-        .and.returnValue(
-          of({
-            _id: 'lab',
-            title: 'Lab',
-            currentDraftVersionId: 'draft',
-          })
-        ),
+      getLab: jasmine.createSpy().and.returnValue(
+        of({
+          _id: 'lab',
+          title: 'Lab',
+          currentDraftVersionId: 'draft',
+        })
+      ),
       listVersions: jasmine.createSpy().and.returnValue(of([draft])),
       getVersion: jasmine.createSpy().and.returnValue(of(draft)),
       updateDraftVersion: jasmine
         .createSpy()
         .and.returnValue(of({ ...draft, contentHash: 'saved' })),
-      verifyVersion: jasmine
-        .createSpy()
-        .and.returnValue(of({ passed: true, results: [] })),
-      publishVersion: jasmine
-        .createSpy()
-        .and.returnValue(of({ ...draft, isDraft: false })),
+      verifyVersion: jasmine.createSpy().and.returnValue(of({ passed: true, results: [] })),
+      publishVersion: jasmine.createSpy().and.returnValue(of({ ...draft, isDraft: false })),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -68,9 +58,7 @@ describe('Editor view model', () => {
         },
       ],
     });
-    vm = TestBed.runInInjectionContext(
-      () => new CodingLabEditorViewModel()
-    );
+    vm = TestBed.runInInjectionContext(() => new CodingLabEditorViewModel());
   });
 
   it('streams loaded and edited learner fields without exposing hidden tests or reference code', () => {
@@ -99,9 +87,7 @@ describe('Editor view model', () => {
     );
     vm.form.controls.promptMarkdown.setValue('Recoverable edits');
     vm.saveDraft();
-    expect(vm.form.controls.promptMarkdown.value).toBe(
-      'Recoverable edits'
-    );
+    expect(vm.form.controls.promptMarkdown.value).toBe('Recoverable edits');
     expect(vm.form.enabled).toBeTrue();
     expect(vm.hasUnsavedChanges()).toBeTrue();
     expect(vm.versionHash()).toBe('loaded');
@@ -142,29 +128,67 @@ describe('Editor view model', () => {
       vm.setJsonErrors(event.suite, event.index, event.errors)
     );
     fixture.detectChanges();
-    const comparator = fixture.debugElement.query(
-      By.directive(ComparatorEditorComponent)
-    ).componentInstance as ComparatorEditorComponent;
+    const comparator = fixture.debugElement.query(By.directive(ComparatorEditorComponent))
+      .componentInstance as ComparatorEditorComponent;
     comparator.change.emit({ key: 'kind', value: 'strictEqual' });
-    expect(vm.sampleTests.at(0).value.comparator?.kind).toBe(
-      'strictEqual'
-    );
-    const json = fixture.debugElement.query(
-      By.directive(JsonValueEditorComponent)
-    ).componentInstance as JsonValueEditorComponent;
+    expect(vm.sampleTests.at(0).value.comparator?.kind).toBe('strictEqual');
+    const json = fixture.debugElement.query(By.directive(JsonValueEditorComponent))
+      .componentInstance as JsonValueEditorComponent;
     json.valueChange.emit('malformed JSON');
     vm.saveDraft();
     expect(api['updateDraftVersion']).not.toHaveBeenCalled();
     expect(vm.error()).toContain('invalid JSON');
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
-    const add = [
-      ...fixture.nativeElement.querySelectorAll('button'),
-    ] as HTMLButtonElement[];
+    const add = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
     expect(
-      add.find((button) =>
-        button.textContent?.includes('Add sample test')
-      )?.disabled
+      add.find((button) => button.textContent?.includes('Add sample test'))?.disabled
     ).toBeTrue();
+  });
+
+  it('invalidates a successful run when the reference solution changes', () => {
+    vm.verifyReference();
+    expect(vm.checks().every((c) => c.ready)).toBeTrue();
+    vm.form.controls.referenceSolution.controls.code.setValue('');
+    expect(vm.verification()).toBeNull();
+    expect(
+      vm
+        .checks()
+        .filter((c) => !c.ready)
+        .map((c) => c.tab)
+    ).toEqual(['solution', 'results']);
+  });
+  it('keeps hidden cases out of preview after changing visibility', () => {
+    vm.moveTest({ suite: 'sample', index: 0 });
+    expect(vm.preview().sampleTests).toEqual([]);
+    expect(vm.hiddenTests.length).toBe(2);
+    expect(vm.dirty()).toBeTrue();
+    vm.verifyReference();
+    expect(vm.tab()).toBe('tests');
+    expect(api['verifyVersion']).not.toHaveBeenCalled();
+  });
+  it('preserves legacy identity during an explicit replacement', () => {
+    const c = vm.sampleTests.at(0);
+    c.setValue({ kind: 'unit', _id: 'old', name: 'old unit', testCode: 'old code' });
+    vm.saveDraft();
+    expect(api['updateDraftVersion']).not.toHaveBeenCalled();
+    const fixture = TestBed.createComponent(EditorTestsComponent);
+    fixture.componentRef.setInput('form', vm.form);
+    const ui = fixture.componentInstance;
+    ui.prepare(c);
+    const draft = ui.replacements.get(c)!;
+    expect(ui.validReplacement(c, draft)).toBeFalse();
+    draft.setValue({ ...draft.value, input: null, expected: false });
+    ui.replace(c, draft);
+    expect(c.value).toEqual(
+      jasmine.objectContaining({
+        _id: 'old',
+        name: 'old unit',
+        kind: 'io',
+        input: null,
+        expected: false,
+      })
+    );
+    expect(c.value.testCode).toBeUndefined();
   });
 });

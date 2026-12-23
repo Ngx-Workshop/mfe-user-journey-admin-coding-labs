@@ -29,5 +29,5 @@ Application code lives in `src/app/features/coding-labs`, including the feature'
 `codemirror-editor` component. Unit specs live separately in `testing/app/features/coding-labs`,
 mirroring the directory layout beneath `src/app`.
 
-DTOs come from the pinned `@tmdjr/coding-labs-contracts` 0.0.6 package. Local
+DTOs come from the pinned `@tmdjr/coding-labs-contracts` 0.0.8 package. Local
 generated contract copies and regeneration scripts are no longer used.

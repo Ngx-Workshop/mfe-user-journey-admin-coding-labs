@@ -1,46 +1,32 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  Input,
-  Output,
-  EventEmitter,
-} from '@angular/core';
-import { CodemirrorEditorComponent } from './codemirror-editor/codemirror-editor.component';
+import { Component, ChangeDetectionStrategy, Input, Output, EventEmitter } from '@angular/core';
 
 @Component({
   selector: 'ngx-json-value-editor',
-  imports: [CodemirrorEditorComponent],
-  template: `
-    <label class="json-value-editor__label">{{
-      caption || label
-    }}</label>
-    <ngx-codemirror-editor
-      language="json"
-      [readOnly]="disabled"
+  template: `<label class="lab__field"
+    ><span class="lab__spread"
+      >{{ caption || label }} <small class="lab__kicker">JSON</small></span
+    >
+    <textarea
+      class="lab__input lab__mono"
+      rows="5"
+      [disabled]="disabled"
       [value]="value"
-      [label]="label"
-      (valueChange)="valueChange.emit($event)"
-    />
+      (input)="valueChange.emit($any($event.target).value)"
+      [attr.aria-invalid]="!!error"
+      spellcheck="false"
+    ></textarea>
     @if (error) {
-      <p class="json-value-editor__error" role="alert">{{ error }}</p>
+      <span role="alert">{{ error }}</span>
     }
-  `,
+  </label>`,
   styles: [
     `
-      :host {
-        display: block;
-        min-width: 0;
+      textarea.lab__input {
+        background: var(--soft);
+        min-height: 150px;
       }
-      .json-value-editor__label {
-        display: block;
-        margin-bottom: 6px;
-        font-size: 0.85rem;
-        color: var(--ngx-color-muted);
-      }
-      .json-value-editor__error {
-        color: var(--ngx-color-error);
-        font-size: 0.8rem;
-        margin: 6px 0 0;
+      textarea[aria-invalid='true'] {
+        border-color: var(--danger);
       }
     `,
   ],

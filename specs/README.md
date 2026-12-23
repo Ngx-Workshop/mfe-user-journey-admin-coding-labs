@@ -9,3 +9,5 @@
 - [004 — Design system](004-design-system/spec.md): Complete; hosted desktop/mobile verified. [Handoff](004-design-system/handoff.md).
 
 - [005-static-deployment-cleanup](005-static-deployment-cleanup/spec.md): Static deployment cleanup; helper tests, Actions rollout and live Nginx entrypoints verified.
+
+- [006 — Coding Labs Editor](006-lab-studio/spec.md) · [Implementation and verification](006-lab-studio/handoff.md)

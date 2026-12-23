@@ -1,9 +1,4 @@
-import {
-  DestroyRef,
-  Injectable,
-  inject,
-  signal,
-} from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -12,10 +7,7 @@ import { finalize } from 'rxjs';
 import { CODING_LABS_ACTOR_ID } from '../../config/coding-labs.config';
 import { CreateLabDto } from '../../models/coding-labs.models';
 import { CodingLabsStore } from '../../state/coding-labs.store';
-import {
-  apiError,
-  slugify,
-} from '../../utils/coding-labs-form.utils';
+import { apiError, slugify } from '../../utils/coding-labs-form.utils';
 import { entityId } from '../../utils/lab-entity.utils';
 
 @Injectable()
@@ -33,30 +25,25 @@ export class CodingLabCreateViewModel {
 
   readonly form = this.fb.group({
     workshopId: this.fb.control('', {
-      validators: [Validators.required],
+      validators: [Validators.required, Validators.maxLength(200)],
       nonNullable: true,
     }),
     title: this.fb.control('', {
-      validators: [Validators.required],
+      validators: [Validators.required, Validators.pattern(/\S/)],
       nonNullable: true,
     }),
     slug: this.fb.control('', {
-      validators: [
-        Validators.required,
-        Validators.pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-      ],
+      validators: [Validators.required, Validators.pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)],
       nonNullable: true,
     }),
     tags: this.fb.control<string[]>([], { nonNullable: true }),
-    difficulty: this.fb.control<'intro' | 'easy' | 'medium' | 'hard'>(
-      'intro',
-      {
-        nonNullable: true,
-      }
-    ),
+    difficulty: this.fb.control<'intro' | 'easy' | 'medium' | 'hard'>('intro', {
+      nonNullable: true,
+    }),
     estimatedMinutes: this.fb.control<number | null>(null, [
       Validators.min(1),
       Validators.max(600),
+      Validators.pattern(/^\d+$/),
     ]),
   });
 

@@ -1,6 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
 import {
   Observable,
+  EMPTY,
+  expand,
+  reduce,
+  throwError,
   concat,
   defer,
   finalize,
@@ -21,11 +25,7 @@ import {
   VerificationDto,
 } from '../models/coding-labs.models';
 import { apiError } from '../utils/coding-labs-form.utils';
-import {
-  entityId,
-  newestFirst,
-  selectDraftVersion,
-} from '../utils/lab-entity.utils';
+import { entityId, newestFirst, selectDraftVersion } from '../utils/lab-entity.utils';
 
 /** Server-owned resource state. Each load is cold and cancellation runs its cleanup. */
 class LabResource<T> {
@@ -53,8 +53,7 @@ class LabResource<T> {
       return request().pipe(
         tap({
           next: (value) => this.value.set(value),
-          error: (error) =>
-            this.failure.set(apiError(error, message)),
+          error: (error) => this.failure.set(apiError(error, message)),
         }),
         finalize(() => this.pending.set(false))
       );
@@ -73,8 +72,7 @@ export class CodingLabsStore {
     versions: LabVersionEntity[];
   }>();
   readonly overview = this.overviewResource.state;
-  private readonly versionResource =
-    new LabResource<LabVersionEntity>();
+  private readonly versionResource = new LabResource<LabVersionEntity>();
   readonly version = this.versionResource.state;
   private readonly editorResource = new LabResource<{
     lab: LabEntity;
@@ -83,10 +81,21 @@ export class CodingLabsStore {
   readonly editor = this.editorResource.state;
 
   loadCatalog(query: ListLabsQuery) {
-    return this.catalogResource.load(
-      () => this.api.listLabs(query),
-      'Failed to load labs.'
-    );
+    return this.catalogResource.load(() => {
+      const limit = 100;
+      const batch = (skip: number) => this.api.listLabs({ ...query, limit, skip });
+      return batch(0).pipe(
+        expand((rows, index) => (rows.length === limit ? batch((index + 1) * limit) : EMPTY)),
+        reduce((all, rows) => all.concat(rows), [] as LabEntity[])
+      );
+    }, 'Failed to load labs.');
+  }
+
+  versionsFor(id: string) {
+    return this.api.listVersions(id);
+  }
+  labFor(id: string) {
+    return this.api.getLab(id);
   }
 
   loadOverview(id: string) {
@@ -120,6 +129,12 @@ export class CodingLabsStore {
           versions: this.api.listVersions(id),
         }).pipe(
           switchMap(({ lab, versions }) => {
+            if (lab.status === 'archived')
+              return throwError(() => ({
+                error: {
+                  message: 'This lab is archived. Open its overview to inspect past versions.',
+                },
+              }));
             const draft = selectDraftVersion(lab, versions);
             const request = draft
               ? this.api.getVersion(id, entityId(draft))

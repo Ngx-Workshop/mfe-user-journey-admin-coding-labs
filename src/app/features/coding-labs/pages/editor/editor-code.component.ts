@@ -1,184 +1,132 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Input,
-} from '@angular/core';
+import { Component, ChangeDetectionStrategy, Input, model, output } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { CodemirrorEditorComponent } from '../../components/codemirror-editor/codemirror-editor.component';
 import type { EditorForm } from './editor-form';
-
 @Component({
   selector: 'ngx-editor-code',
-  standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    CodemirrorEditorComponent,
-  ],
-  template: `
-    <div [formGroup]="form">
-      <section class="labs-journey__panel">
-        <div class="lab-editor__fields">
-          <mat-form-field appearance="outline"
-            ><mat-label>Language</mat-label>
-            <mat-select panelClass="ngx-design-system-overlay ngx-select-panel" formControlName="language"
-              ><mat-option value="typescript">TypeScript</mat-option
-              ><mat-option value="javascript"
-                >JavaScript</mat-option
-              ></mat-select
-            >
-          </mat-form-field>
-          <div formGroupName="runner">
-            <mat-form-field appearance="outline"
-              ><mat-label>Function name</mat-label
-              ><input
-                matInput
-                formControlName="entryFnName"
-              /><mat-error
-                >Enter a valid function name, such as
-                solve.</mat-error
-              ></mat-form-field
-            >
-          </div>
-        </div>
-        <p>
-          Write a function that takes one JSON value and returns a
-          JSON value. For multiple parameters, use an input object.
-          Imports and installed packages are not supported.
-        </p>
-        <h3>Starter code <span>Learner visible</span></h3>
-        <ngx-codemirror-editor
-          label="Starter code"
-          formControlName="starterCode"
-          [language]="form.controls.language.value"
-        />
-        <div formGroupName="referenceSolution">
-          <h3>Reference solution <span>Admin only</span></h3>
-          <p>
-            This implementation must pass every sample and hidden test
-            before publication.
-          </p>
+  imports: [ReactiveFormsModule, CodemirrorEditorComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: ` @let ts = form.controls.language.value === 'typescript';
+    @let runner = form.controls.runner.controls;
+    <div [formGroup]="form" class="lab__grid">
+      <section class="lab__card lab__panel lab__stack">
+        <nav class="lab__tabs" aria-label="Code files">
+          <button [attr.aria-pressed]="!solution()" (click)="solution.set(false)">
+            Starter code</button
+          ><button [attr.aria-pressed]="solution()" (click)="solution.set(true)">
+            Reference solution
+          </button>
+          <span class="lab__chip" [class.lab__warning]="solution()">{{
+            solution() ? 'Admin only' : 'Learner visible'
+          }}</span>
+        </nav>
+        <div class="lab__file">
+          <header class="lab__spread">
+            <span
+              >{{ ts ? 'TS' : 'JS' }}　{{ solution() ? 'solution' : 'starter' }}.{{
+                ts ? 'ts' : 'js'
+              }}</span
+            >{{ ts ? 'TypeScript' : 'JavaScript' }}
+          </header>
           <ngx-codemirror-editor
-            label="Reference solution"
-            formControlName="code"
+            [hidden]="solution()"
+            label="Starter code"
+            heightPx="465"
+            formControlName="starterCode"
             [language]="form.controls.language.value"
           />
-          <label for="notes">Solution notes (admin only)</label>
-          <textarea
-            id="notes"
-            rows="4"
-            formControlName="notesMarkdown"
-          ></textarea>
+          <div formGroupName="referenceSolution" [hidden]="!solution()">
+            <ngx-codemirror-editor
+              label="Reference solution"
+              heightPx="465"
+              formControlName="code"
+              [language]="form.controls.language.value"
+            />
+          </div>
         </div>
+        <div class="lab__spread">
+          <small class="lab__muted">{{
+            solution()
+              ? 'Only admins see this file. Verification runs it against every test.'
+              : 'Learners begin with this code.'
+          }}</small>
+          <button class="lab__primary" (click)="solution() ? next.emit() : solution.set(true)">
+            {{ solution() ? 'Next · Test cases →' : 'Reference solution →' }}
+          </button>
+        </div>
+        <ng-content />
       </section>
-    </div>
-  `,
+      <aside class="lab__card lab__panel lab__stack" formGroupName="runner">
+        <h2>Runner settings</h2>
+        <label class="lab__field"
+          >Language<select class="lab__input" [formControl]="form.controls.language">
+            <option value="typescript">TypeScript</option>
+            <option value="javascript">JavaScript</option>
+          </select></label
+        >
+        <label class="lab__field"
+          >Entry function<input class="lab__input lab__mono" formControlName="entryFnName"
+        /></label>
+        @if (runner.entryFnName.invalid) {
+          <small role="alert">Enter a valid function name.</small>
+        } @else {
+          <small class="lab__muted"
+            >The runner calls {{ runner.entryFnName.value }}(input) with one JSON value.</small
+          >
+        }
+        <div class="lab__pair">
+          <label class="lab__field"
+            >Timeout (ms)<input
+              class="lab__input"
+              type="number"
+              formControlName="timeoutMs"
+              min="100"
+              max="10000"
+            />
+            @if (runner.timeoutMs.invalid) {
+              <small role="alert">Use 100–10000 ms.</small>
+            }
+          </label>
+          <label class="lab__field"
+            >Memory (MB)<input
+              class="lab__input"
+              type="number"
+              formControlName="memoryMb"
+              min="64"
+              max="512"
+            />
+            @if (runner.memoryMb.invalid) {
+              <small role="alert">Use 64–512 MB.</small>
+            }
+          </label>
+        </div>
+        <label class="lab__field lab__line"
+          >Solution notes<small class="lab__muted">Admin only</small
+          ><textarea
+            class="lab__input"
+            rows="4"
+            [formControl]="form.controls.referenceSolution.controls.notesMarkdown"
+          ></textarea>
+        </label>
+      </aside>
+    </div>`,
   styles: [
     `
-      .labs-journey__panel > * { min-width: 0; max-width: 100%; }
-      :host {
-        display: block;
-        min-width: 0;
-        color: var(--ngx-color-text);
+      .lab__grid {
+        --left: 2fr;
+        align-items: stretch;
       }
-      h3 {
-        font-size: 1rem;
-        line-height: 1.5;
+      .lab__tabs span {
+        margin-left: auto;
       }
-      p {
-        line-height: 1.6;
-      }
-      .labs-journey__panel {
-        padding: 0;
-        border: 1px solid var(--ngx-color-border);
-        border-radius: 16px;
-        min-width: 0;
-      }
-      mat-form-field {
-        width: 100%;
-        min-width: 0;
-      }
-      :where(a, button, summary, textarea):focus-visible {
-        outline: 2px solid var(--ngx-color-primary);
-        outline-offset: 4px;
-      }
-      @media (max-width: 700px) {
-        .labs-journey__panel {
-          padding: 8px;
-        }
-      }
-      :host {
-        display: block;
-      }
-      h3 {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        flex-wrap: wrap;
-        margin-bottom: 4px;
-      }
-      h3 span {
-        font-size: 0.75rem;
-        font-weight: 400;
-        padding: 4px 10px;
-        border-radius: 20px;
-        background: var(--ngx-color-surface-high);
-      }
-      .lab-editor__fields {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-      .labs-journey__panel {
-        border: 0;
-        border-radius: 0;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
-        padding: 0;
-      }
-      .labs-journey__panel > p {
-        margin: 0;
-        line-height: 1.6;
-        color: var(--ngx-color-muted);
-      }
-      .labs-journey__panel > button {
-        justify-self: start;
-      }
-      textarea {
-        box-sizing: border-box;
-        width: 100%;
-        resize: vertical;
-        padding: 8px;
-        border: 1px solid var(--ngx-color-border);
-        border-radius: 8px;
-        background: var(--ngx-color-surface);
-        color: var(--ngx-color-text);
-        font: inherit;
-        line-height: 1.6;
-      }
-      label {
-        display: block;
-        margin-top: 12px;
-      }
-      @media (max-width: 600px) {
-        .labs-journey__panel {
-          padding: 8px;
-        }
-      }
-      .lab-editor__fields > * {
-        flex: 1 1 180px;
-        min-width: 0;
+      .lab__tabs button {
+        padding-inline: 8px;
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditorCodeComponent {
   @Input({ required: true }) form!: EditorForm;
+  readonly solution = model(false);
+  readonly next = output<void>();
 }

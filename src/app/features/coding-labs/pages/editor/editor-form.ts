@@ -1,9 +1,5 @@
 import { FormBuilder, FormControl, Validators } from '@angular/forms';
-import {
-  LabLanguage,
-  LabTestCaseDto,
-  LabVersionEntity,
-} from '../../models/coding-labs.models';
+import { LabLanguage, LabTestCaseDto, LabVersionEntity } from '../../models/coding-labs.models';
 
 export function createEditorForm(fb: FormBuilder) {
   return fb.group({
@@ -18,26 +14,15 @@ export function createEditorForm(fb: FormBuilder) {
     runner: fb.group({
       timeoutMs: fb.control(2000, {
         nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.min(100),
-          Validators.max(10000),
-        ],
+        validators: [Validators.required, Validators.min(100), Validators.max(10000)],
       }),
       memoryMb: fb.control(128, {
         nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.min(64),
-          Validators.max(512),
-        ],
+        validators: [Validators.required, Validators.min(64), Validators.max(512)],
       }),
       entryFnName: fb.control('solve', {
         nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.pattern(/^[a-zA-Z_$][\w$]*$/),
-        ],
+        validators: [Validators.required, Validators.pattern(/^[a-zA-Z_$][\w$]*$/)],
       }),
     }),
     referenceSolution: fb.group({
@@ -88,8 +73,13 @@ export function applyVersion(
 
 /** Only learner-visible fields cross into the preview view. */
 export function learnerPreview(form: EditorForm) {
-  const { promptMarkdown, starterCode, sampleTests } =
-    form.getRawValue();
-  return { promptMarkdown, starterCode, sampleTests };
+  const { promptMarkdown, starterCode, sampleTests } = form.getRawValue();
+  return {
+    promptMarkdown,
+    starterCode,
+    sampleTests: sampleTests
+      .filter((t) => t.kind === 'io')
+      .map(({ name, input, expected }) => ({ name, input, expected })),
+  };
 }
 export type LearnerPreview = ReturnType<typeof learnerPreview>;

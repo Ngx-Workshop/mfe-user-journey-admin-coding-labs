@@ -1,30 +1,11 @@
-import {
-  DestroyRef,
-  Injectable,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-  EMPTY,
-  Subject,
-  catchError,
-  finalize,
-  switchMap,
-} from 'rxjs';
-import {
-  LabEntity,
-  LabVersionEntity,
-} from '../../models/coding-labs.models';
+import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
+import { LabEntity, LabVersionEntity } from '../../models/coding-labs.models';
 import { CodingLabsStore } from '../../state/coding-labs.store';
-import {
-  entityId,
-  labStatus,
-  selectDraftVersion,
-} from '../../utils/lab-entity.utils';
+import { entityId, labStatus, selectDraftVersion } from '../../utils/lab-entity.utils';
 
 @Injectable()
 export class CodingLabOverviewViewModel {
@@ -36,37 +17,25 @@ export class CodingLabOverviewViewModel {
 
   readonly archiving = signal(false);
   readonly labId = signal('');
-  readonly lab = computed(
-    () => this.store.overview.data()?.lab ?? null
-  );
-  readonly versions = computed(
-    () => this.store.overview.data()?.versions ?? []
-  );
+  readonly lab = computed(() => this.store.overview.data()?.lab ?? null);
+  readonly versions = computed(() => this.store.overview.data()?.versions ?? []);
   readonly loading = this.store.overview.loading;
   readonly error = this.store.overview.error;
-  readonly status = computed(() =>
-    this.lab() ? labStatus(this.lab() as LabEntity) : 'draft'
-  );
+  readonly status = computed(() => (this.lab() ? labStatus(this.lab() as LabEntity) : 'draft'));
 
   private readonly refresh = new Subject<void>();
 
   constructor() {
     this.refresh
       .pipe(
-        switchMap(() =>
-          this.store
-            .loadOverview(this.labId())
-            .pipe(catchError(() => EMPTY))
-        ),
+        switchMap(() => this.store.loadOverview(this.labId()).pipe(catchError(() => EMPTY))),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe();
-    this.route.paramMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
-        this.labId.set(params.get('labId') ?? '');
-        this.load();
-      });
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.labId.set(params.get('labId') ?? '');
+      this.load();
+    });
   }
 
   load(): void {
@@ -84,10 +53,7 @@ export class CodingLabOverviewViewModel {
   archiveLab(): void {
     if (this.archiving()) return;
     const id = this.labId();
-    const name = this.lab()?.title ?? id;
-    const ok = confirm(`Archive lab \"${name}\"?`);
-    if (!ok) return;
-
+    if (this.status() === 'archived') return;
     this.archiving.set(true);
     this.store
       .archiveLab(id)
@@ -100,9 +66,7 @@ export class CodingLabOverviewViewModel {
           this.snackBar.open('Lab archived', 'Dismiss', {
             duration: 2400,
           });
-          this.router.navigate(['..'], {
-            relativeTo: this.route,
-          });
+          this.load();
         },
         error: () => {
           this.snackBar.open('Failed to archive lab', 'Dismiss', {
@@ -143,13 +107,9 @@ export class CodingLabOverviewViewModel {
         duration: 2400,
       });
     } catch {
-      this.snackBar.open(
-        'Could not copy. Select and copy the reference below.',
-        'Dismiss',
-        {
-          duration: 4000,
-        }
-      );
+      this.snackBar.open('Could not copy. Select and copy the reference below.', 'Dismiss', {
+        duration: 4000,
+      });
     }
   }
 

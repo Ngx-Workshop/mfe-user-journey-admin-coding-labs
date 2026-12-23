@@ -1,10 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import {
-  ActivatedRoute,
-  convertToParamMap,
-  Router,
-} from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { CodingLabsApiClient } from '../../../../../../src/app/features/coding-labs/api/coding-labs-api-client.service';
 import { LabEntity } from '../../../../../../src/app/features/coding-labs/models/coding-labs.models';
@@ -15,9 +11,7 @@ describe('Catalog view model request recovery', () => {
     const oldRequest = new Subject<LabEntity[]>();
     const latestRequest = new Subject<LabEntity[]>();
     const api = {
-      listLabs: jasmine
-        .createSpy()
-        .and.returnValues(oldRequest, latestRequest),
+      listLabs: jasmine.createSpy().and.returnValues(oldRequest, latestRequest),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -36,9 +30,7 @@ describe('Catalog view model request recovery', () => {
         },
       ],
     });
-    const page = TestBed.runInInjectionContext(
-      () => new CodingLabsCatalogViewModel()
-    );
+    const page = TestBed.runInInjectionContext(() => new CodingLabsCatalogViewModel());
     page.reload();
     oldRequest.error(new Error('late failure'));
     expect(page.error()).toBeNull();
@@ -47,5 +39,36 @@ describe('Catalog view model request recovery', () => {
     latestRequest.complete();
     expect(page.loading()).toBeFalse();
     expect(page.error()).toBeNull();
+  });
+});
+
+describe('Catalog selection', () => {
+  it('changes page and discards details from a previous selection', () => {
+    const labs = Array.from({ length: 9 }, (_, i) => ({
+      _id: String(i),
+      currentDraftVersionId: 'v' + i,
+    }));
+    const old = new Subject<unknown[]>();
+    const api = {
+      listLabs: () => of(labs),
+      listVersions: (id: string) =>
+        id === '0' ? old : of([{ _id: 'v' + id, isDraft: true, versionNumber: 3 }]),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CodingLabsApiClient, useValue: api },
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
+        { provide: Router, useValue: { navigate: jasmine.createSpy() } },
+      ],
+    });
+    const vm = TestBed.runInInjectionContext(() => new CodingLabsCatalogViewModel());
+    expect(vm.visible().length).toBe(7);
+    vm.showPage(1);
+    old.next([]);
+    expect(vm.visible().length).toBe(2);
+    expect(vm.selected()?._id).toBe('7');
+    expect(vm.draft()?.versionNumber).toBe(3);
+    vm.sort();
+    expect(vm.selected()?._id).toBe('8');
   });
 });

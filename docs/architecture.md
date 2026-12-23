@@ -12,7 +12,7 @@ The backend owns persistence, validation, authorization, hidden tests, verificat
 | --- | --- |
 | src/app/features/coding-labs/pages/catalog | Search/filter/archive and relative navigation |
 | pages/create | Workshop metadata creation, then navigate into editor |
-| pages/editor | Typed reactive form, four authoring tabs, save/verify/publish, results and unsaved protection |
+| pages/editor | Typed reactive form, five sections and release review, save/verify/publish, results and unsaved protection |
 | pages/overview and version-view | Metadata/history, pinned embed reference and immutable content inspection |
 | components/io-testcase-editor.component.ts | JSON input/output and comparator editing |
 | src/app/features/coding-labs/components/codemirror-editor | Accessible code editor/CVA |
@@ -20,7 +20,7 @@ The backend owns persistence, validation, authorization, hidden tests, verificat
 | state/coding-labs.store.ts | Singleton server resources, draft selection, save/verify/publish sequencing |
 | pages/*/*.view-model.ts | Page-scoped UI state, typed forms, routing and lifetime-bound streams |
 | pages/editor/editor-*.component.ts | Focused form views and learner-only preview snapshots |
-| pages/editor/verification-results.component.ts | Input-only verification rendering |
+| pages/editor/verification-results.component.ts | Verification diagnostics and case navigation |
 | components/comparator-editor.component.ts and json-value-editor.component.ts | Input/output-only test field views |
 | @tmdjr/coding-labs-contracts@0.0.8 | Published DTO types; imported through the feature model adapter |
 | testing/app/features/coding-labs | Specs mirroring src/app, separate from application sources |
@@ -53,9 +53,9 @@ The dependency direction is page → page-scoped view model → root CodingLabsS
 
 Each page provides its own view model. Form controls, unsaved state, navigation, confirmations and snackbars follow that page's lifetime. Replaceable reads use switchMap, handle errors inside the inner stream, and unsubscribe on destruction. This prevents stale route/search results and allows retry after failure. Commands are guarded against repeated clicks. Editor route refresh also cancels observation of any previous command.
 
-The store selects/reuses or creates drafts and saves before verification/publication. Typed command events report the saved hash even if a later verification fails. Publication uses the save response's hash. Form views receive the original typed controls and emit intentions; they do not inject the store or HTTP client. Preview receives only prompt, starter code and sample tests, with explicit signal updates after server patches and form edits. All components use OnPush.
+The store selects/reuses or creates drafts and saves before verification/publication. Typed command events report the saved hash even if a later verification fails. Publication uses the save response's hash. Form views receive the original typed controls and emit intentions; they do not inject the store or HTTP client. Preview receives only learner-facing prompt, hints, starter code and sample data, with explicit signal updates after server patches and form edits. All components use OnPush.
 
-Templates and component-scoped Sass are inline in each component TypeScript file. Authored classes use BEM; responsive layout, theme tokens and focus indicators are retained; bounded shared panels replace the centered clamp wrapper. Rules needed by a view are colocated with it. Avoid imported style-string arrays in this webpack pipeline: browser verification found the same generated constant substituted for distinct array entries. Explicit subscriptions to the shared Angular signal API avoid the shell/remote injection-context mismatch observed with an implicitly injected toSignal bridge. Federation sharing configuration remains unchanged.
+Templates and component-scoped Sass are inline in each component TypeScript file. Authored classes use BEM; responsive layout, theme tokens and focus indicators are retained; the routed lab shell scopes shared layout and theme rules. Rules needed by a view are colocated with it. Avoid imported style-string arrays in this webpack pipeline: browser verification found the same generated constant substituted for distinct array entries. Explicit subscriptions to the shared Angular signal API avoid the shell/remote injection-context mismatch observed with an implicitly injected toSignal bridge. Federation sharing configuration remains unchanged.
 
 Use `npm run check:architecture` to check the HTTP/store boundary, inline views, BEM syntax and the advisory 230-line guideline. Component length is advisory; formatting can place components above that guideline. Unreachable seed CRUD demonstrations were removed.
 
@@ -63,7 +63,7 @@ Use `npm run check:architecture` to check the HTTP/store boundary, inline views,
 
 The feature root is `src/app/features/coding-labs`. Its CodeMirror CVA lives at
 `src/app/features/coding-labs/components/codemirror-editor/codemirror-editor.component.ts`.
-Seven feature spec files live under `testing/app/features/coding-labs`; the app
+Feature spec files live under `testing/app/features/coding-labs`; the app
 suite remains at `testing/app/app.spec.ts`. All mirror the directories of their
 corresponding files in `src/app`. Specs import application modules;
 application modules do not import the testing tree.
@@ -81,8 +81,10 @@ page, reusable views live under `components`, stateless adapters under `api`, an
 singleton orchestration under `state`. Tests mirror the responsibility folders.
 The app entry files and external integration contracts are preserved.
 
-## Shared design system — 2026-11-04
+## Coding Labs Editor
 
-Routed pages own NgxActionBar toolbars and the ngx-design-system scope. Catalogue has compact linked rows beside filters; overview has details/history panels. Creation and snapshot content are bounded panels. Studio navigation preserves mounted typed forms/CodeMirror editors, while publish checks/results scroll independently. Small screens switch panels. Static code and JSON use NgxCodeBlock; editable code stays in the CodeMirror CVA. Markdown still uses Angular sanitization without a trust bypass.
+The routed LabShellComponent inherits the host Academy or Rewind tokens. The catalogue inspects draft and published versions on selection. Opening an existing draft resumes it. A new draft starts through the editor route. Overview holds history, pinned references and archive actions. The snapshot keeps reference material separate from learner content.
 
-`components/labs-panel.component.ts`, `labs-viewport.directive.ts` and the local viewport helper measure actual remaining space and release observers on destruction. The panel wrapper composes public NgxPanel inputs/projection and scopes compact mobile Material card-element spacing. No sibling runtime dependency or design-system private CSS class dependency is introduced. MVVM, contracts and service-owned execution/publication are unchanged; the verification notice names its new panel.
+Problem, Code, Test cases, Verification and Learner preview share one form. Switching sections retains editor state and invalid JSON. Review uses the current verification result. Edits invalidate that result. The service performs the final publication checks. Saving a draft never converts legacy tests implicitly.
+
+WorkshopDirectory uses WorkshopDirectoryService to read the host's /api/documents/navigation/sections and /api/documents/navigation/workshops?section=… endpoints. The type-only dependency is @tmdjr/document-contracts 0.0.37. Up to four sections load concurrently. An unavailable section does not hide other results, and authors can still use a workshop ID when the host directory is unavailable.

@@ -1,150 +1,187 @@
-import { NgxCodeBlock } from '@tmdjr/ngx-workshop-design-system';
+import { ChangeDetectionStrategy, Component, Input, output, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Input,
-} from '@angular/core';
-import { VerificationDto } from '../../models/coding-labs.models';
+import type { VerificationDto, LabTestCaseDto } from '../../models/coding-labs.models';
+import type { CaseIndex } from './editor-tests.component';
 @Component({
   selector: 'ngx-verification-results',
-  imports: [NgxCodeBlock,JsonPipe],
+  imports: [JsonPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (verification; as run) {
-      <section
-        class="lab-editor__results"
-        aria-label="Verification results"
-      >
-        <h2>Verification results</h2>
-        <p role="status">
-          {{ run.passedTests }} of {{ run.totalTests }} tests passed ·
-          {{ run.durationMs }} ms
-        </p>
-        @for (result of run.results; track $index) {
-          <details [open]="result.status !== 'passed'">
-            <summary>
-              <span
-                class="lab-editor__result-status"
-                [class.lab-editor__result--failed]="
-                  result.status !== 'passed'
-                "
-                >{{ result.status }}</span
-              >
-              {{ result.name }} · {{ result.suite }} ·
-              {{ result.durationMs }} ms
-            </summary>
-            @if (result.message) {
-              <p>{{ result.message }}</p>
-            }
-            <div class="lab-editor__result-values">
-              <div>
-                <strong>Expected</strong>
-                <ngx-code-block [code]="(result.expected | json) || 'null'" language="json" [wrap]="true" />
-              </div>
-              <div>
-                <strong>Actual</strong>
-                <ngx-code-block [code]="(result.actual | json) || 'null'" language="json" [wrap]="true" />
-              </div>
+      <section class="lab__stack" aria-label="Verification results">
+        <div class="lab__card lab__panel lab__spread">
+          <div class="lab__stack">
+            <span class="lab__kicker">Reference solution · {{ language }}</span>
+            <h2 role="status">{{ run.passedTests }} of {{ run.totalTests }} tests passed</h2>
+          </div>
+          <p>
+            {{
+              run.passed
+                ? 'This draft is ready for review.'
+                : 'Fix failing tests before publishing.'
+            }}
+          </p>
+          <button class="lab__primary" (click)="run.passed ? preview.emit() : fix.emit()">
+            {{ run.passed ? 'Preview as learner' : 'Fix reference solution' }}
+          </button>
+        </div>
+        <div class="lab__grid">
+          <section class="lab__card">
+            <div class="lab__spread lab__panel">
+              <h2>Test results</h2>
+              <button class="lab__link" (click)="retry.emit()">Run again</button>
             </div>
-          </details>
-        }
+            <div class="results__row lab__kicker">
+              <span>Test case</span><span>Visibility</span><span>Result</span><span>Time</span>
+            </div>
+            @for (r of run.results; track $index) {
+              <button
+                class="results__row"
+                (click)="selected.set($index)"
+                [attr.aria-pressed]="index() === $index"
+              >
+                <strong>{{ r.name }}</strong
+                ><span>{{ r.suite }}</span
+                ><span
+                  class="lab__chip"
+                  [class.lab__error]="r.status !== 'passed'"
+                  [class.lab__success]="r.status === 'passed'"
+                  >{{ r.status }}</span
+                ><small>{{ r.durationMs }} ms</small>
+              </button>
+            }
+            <p class="lab__panel lab__muted">
+              {{ samples.length }} sample · {{ hidden.length }} hidden · {{ run.durationMs }} ms
+            </p>
+          </section>
+          @if (run.results[index()]; as r) {
+            <aside class="lab__card lab__stack lab__panel" aria-live="polite">
+              <div class="lab__spread">
+                <span class="lab__kicker">{{
+                  r.suite === 'hidden' ? 'Hidden test · Admin only' : 'Sample test'
+                }}</span
+                ><strong
+                  [class.lab__error]="r.status !== 'passed'"
+                  [class.lab__success]="r.status === 'passed'"
+                  >{{ r.status }}</strong
+                >
+              </div>
+              <h2>{{ r.name }}</h2>
+              <div class="lab__note">
+                @if (test(); as t) {
+                  <div>
+                    <span>Input</span>
+                    <pre>{{ t.input | json }}</pre>
+                  </div>
+                }
+                <div>
+                  <span>Expected</span>
+                  <pre>{{
+                    (r.expected === undefined ? test()?.expected : r.expected) | json
+                  }}</pre>
+                </div>
+                <div>
+                  <span>Actual</span>
+                  <pre [class.lab__error]="r.status !== 'passed'">{{
+                    r.actual === undefined ? 'No return value' : (r.actual | json)
+                  }}</pre>
+                </div>
+              </div>
+              <p>
+                {{
+                  r.message ||
+                    (r.status === 'passed'
+                      ? 'The return value matches the expected result.'
+                      : 'Compare the output with the expected result and check your solution.')
+                }}
+              </p>
+              <div class="lab__spread lab__footer">
+                <button class="lab__link" (click)="open.emit(position())">
+                  Open test case →</button
+                ><button class="lab__link" (click)="fix.emit()">
+                  View reference solution →
+                </button>
+              </div>
+            </aside>
+          }
+        </div>
       </section>
     }
   `,
   styles: [
     `
-      :host {
-        display: block;
-        min-width: 0;
-        color: var(--ngx-color-text);
+      .lab__grid {
+        --left: 1.16fr;
+        align-items: stretch;
       }
-      h2 {
-        margin: 0 0 12px;
-        font-size: 1.3rem;
-        line-height: 1.4;
-      }
-      p {
-        line-height: 1.6;
-      }
-      pre {
-        box-sizing: border-box;
-        max-width: 100%;
-        overflow: auto;
-        padding: 8px;
-        border-radius: 10px;
-        background: var(--ngx-color-surface);
-        font-size: 0.875rem;
-        line-height: 1.6;
-      }
-      details {
-        border: 1px solid var(--ngx-color-border);
-        border-radius: 12px;
-        padding: 8px;
-        min-width: 0;
-      }
-      summary {
-        cursor: pointer;
-        font-weight: 600;
-        line-height: 1.6;
-      }
-      :where(a, button, summary, textarea):focus-visible {
-        outline: 2px solid var(--ngx-color-primary);
-        outline-offset: 4px;
-      }
-      :host {
-        display: block;
-      }
-      h2 {
-        margin: 0;
-        font-size: 1rem;
-      }
-      pre {
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        background: var(--ngx-color-surface);
-        border-radius: 8px;
-        padding: 8px;
-        margin: 8px 0;
-      }
-      .lab-editor__results {
-        margin: 8px 0;
+      .results__row {
         display: grid;
+        align-items: center;
+        grid-template-columns: 2fr 1fr 1fr 0.72fr;
+        gap: 12px;
+        padding: 20px var(--gap);
+        width: 100%;
+        text-align: left;
+        border-bottom: var(--rule);
+        text-transform: capitalize;
+      }
+      .results__row.lab__kicker,
+      .results__row[aria-pressed='true'],
+      .results__row:hover {
+        background: var(--soft);
+      }
+      .results__row[aria-pressed='true'] {
+        box-shadow: inset 4px 0 var(--link);
+      }
+      .results__row .lab__chip {
+        justify-self: start;
+      }
+      .lab__note > div {
+        display: grid;
+        grid-template-columns: 32% 1fr;
+        padding: 16px 0;
         gap: 12px;
       }
-      details {
-        border: 1px solid var(--ngx-color-border);
-        border-radius: 10px;
-        padding: 8px;
-      }
-      summary {
-        cursor: pointer;
-        line-height: 1.8;
-      }
-      .lab-editor__result-status {
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        font-weight: 700;
-        margin: 0 12px;
-        color: var(--ngx-color-primary);
-      }
-      .lab-editor__result--failed {
-        color: var(--ngx-color-error);
-      }
-      .lab-editor__result-values {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 16px;
-        margin-top: 16px;
+      .lab__note > div + div {
+        border-top: var(--rule);
       }
       @media (max-width: 600px) {
-        .lab-editor__result-values {
-          grid-template-columns: 1fr;
+        .results__row {
+          grid-template-columns: 1fr auto;
+          font-size: 14px;
+          padding: 12px;
+        }
+        .results__row.lab__kicker {
+          display: none;
         }
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VerificationResultsComponent {
   @Input() verification: VerificationDto | null = null;
+  @Input() samples: LabTestCaseDto[] = [];
+  @Input() hidden: LabTestCaseDto[] = [];
+  @Input() language = '';
+  readonly selected = signal<number | null>(null);
+  readonly open = output<CaseIndex>();
+  readonly retry = output<void>();
+  readonly fix = output<void>();
+  readonly preview = output<void>();
+  index() {
+    return (
+      this.selected() ??
+      Math.max(0, this.verification?.results.findIndex((r) => r.status !== 'passed') ?? 0)
+    );
+  }
+  position(): CaseIndex {
+    const results = this.verification?.results ?? [],
+      i = this.index(),
+      suite = results[i].suite;
+    return { suite, index: results.slice(0, i).filter((r) => r.suite === suite).length };
+  }
+  test(): LabTestCaseDto | undefined {
+    const { suite, index } = this.position();
+    return (suite === 'sample' ? this.samples : this.hidden)[index];
+  }
 }

@@ -1,201 +1,349 @@
-import { NgxActionBar } from '@tmdjr/ngx-workshop-design-system';
-import { LabsPanelComponent } from '../../components/labs-panel.component';
-import { LabsViewportDirective } from '../../components/labs-viewport.directive';
-import { signal } from '@angular/core';
-import { LabsCatalogRowsComponent } from './labs-catalog-rows.component';
-import { NgxButton } from '@tmdjr/ngx-workshop-design-system';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-} from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { DatePipe, TitleCasePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-
 import { CodingLabsCatalogViewModel } from './coding-labs-catalog.view-model';
-
+import { WorkshopPickerComponent } from '../../components/workshop-picker.component';
+import { WorkshopDirectory } from '../../state/workshop-directory.store';
 @Component({
-  host: { class: 'ngx-design-system ngx-labs-design' },
   selector: 'ngx-coding-labs-catalog-page',
-  standalone: true,
   providers: [CodingLabsCatalogViewModel],
-  imports: [LabsCatalogRowsComponent, NgxActionBar, LabsPanelComponent, LabsViewportDirective,NgxButton,
-    ReactiveFormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatProgressSpinnerModule,
-    MatSelectModule,
-    MatSnackBarModule,
-    MatIconModule,
-  ],
-  template: `
-    <ngx-action-bar heading="Coding labs">
-      <a mat-flat-button ngxButton surface="outline" shape="chevron" [routerLink]="['new']"><mat-icon>add</mat-icon>Create a New Lab</a>
-    </ngx-action-bar>
-    <section class="labs-journey__page">
-      <div class="labs-journey__wrapper labs-catalog__workspace" ngxLabsViewport>
-        <div class="labs-catalog__switch" role="group" aria-label="Catalogue panels">
-          <button mat-button [attr.aria-pressed]="pane() === 'filters'" (click)="pane.set('filters')">Filters</button>
-          <button mat-button [attr.aria-pressed]="pane() === 'labs'" (click)="pane.set('labs')">Coding labs</button>
-        </div>
-        <ngx-labs-panel heading="Filter console" eyebrow="CODING LABS / FILTER" shape="chamfered" [class.labs-catalog__hidden]="pane() !== 'filters'">
-        <form
-          class="labs-journey__filters"
-          [formGroup]="vm.filtersForm"
-          (submit)="$event.preventDefault()"
-          aria-label="Filter coding labs"
-        >
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            ><mat-label>Search by title</mat-label
-            ><mat-icon matPrefix>search</mat-icon
-            ><input
-              matInput
-              formControlName="q"
-              placeholder="e.g. Sum an array"
-          /></mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            ><mat-label>Workshop ID</mat-label
-            ><input matInput formControlName="workshopId"
-          /></mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            ><mat-label>Status</mat-label
-            ><mat-select panelClass="ngx-design-system-overlay ngx-select-panel" formControlName="status"
-              ><mat-option value="">All statuses</mat-option
-              ><mat-option value="draft">Draft</mat-option
-              ><mat-option value="published">Published</mat-option
-              ><mat-option value="archived"
-                >Archived</mat-option
-              ></mat-select
-            ></mat-form-field
-          >
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            ><mat-label>Tag</mat-label
-            ><input matInput formControlName="tag"
-          /></mat-form-field>
-          <button mat-button ngxButton surface="glass" type="button" (click)="vm.clearFilters()" [disabled]="!vm.hasFilters()">Clear filters</button>
-        </form>
-        </ngx-labs-panel>
-        <ngx-labs-panel heading="Challenges" eyebrow="CODING LABS / CATALOGUE" background="grid" [class.labs-catalog__hidden]="pane() !== 'labs'">
-          <button labsPanelHeader mat-icon-button aria-label="Refresh coding labs" (click)="vm.reload()" [disabled]="vm.loading()"><mat-icon>refresh</mat-icon></button>
-        @if (vm.loading()) {
-          <div class="labs-journey__state" role="status">
-            <mat-spinner diameter="32" aria-label="Loading labs" />
-            <p>Loading labs…</p>
-          </div>
-        } @else if (vm.error()) {
-          <div
-            class="labs-journey__state labs-journey__panel"
-            role="alert"
-          >
-            <h2>We couldn’t load your labs</h2>
-            <p class="labs-journey__muted">
-              Try again in a moment. Your filters are still here.
-            </p>
-            <button mat-stroked-button ngxButton surface="outline" (click)="vm.reload()">
-              Try again
-            </button>
-          </div>
-        } @else if (!vm.labs().length) {
-          <div class="labs-journey__state labs-journey__panel">
-            <mat-icon>search_off</mat-icon>
-            <h2>
-              {{
-                vm.hasFilters()
-                  ? 'No matching labs'
-                  : 'Your first challenge starts here'
-              }}
-            </h2>
-            <p class="labs-journey__muted">
-              {{
-                vm.hasFilters()
-                  ? 'Try a different title, workshop, status, or
-    tag.'
-                  : 'Create a lab, add examples and edge cases, then verify your solution.'
-              }}
-            </p>
-            @if (vm.hasFilters()) {
-              <button mat-stroked-button ngxButton surface="outline" (click)="vm.clearFilters()">
-                Clear filters
-              </button>
-            } @else {
-              <a mat-flat-button ngxButton surface="outline" [routerLink]="['new']">Create lab</a>
-            }
-          </div>
-        } @else {
-          <p class="labs-journey__muted" role="status">
-            {{ vm.labs().length }}
-            {{ vm.labs().length === 1 ? 'lab' : 'labs' }} shown
-          </p>
-          <ngx-labs-catalog-rows [labs]="vm.labs()" [archivingId]="vm.archivingId()" (archive)="vm.archive($event)" />
-        }
-        </ngx-labs-panel>
-      </div>
-    </section>
-  `,
-  styles: [`
-    :host { display: block; min-width: 0; background: var(--ngx-color-canvas); color: var(--ngx-color-text); }
-    ngx-action-bar { --ngx-action-bar-top: var(--labs-toolbar-top, 96px); }
-    .labs-journey__page { padding: 1rem; }
-    .labs-journey__wrapper { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 1rem; }
-    .labs-journey__panel { min-width: 0; padding: 0; }
-    .labs-journey__section-header, .labs-journey__actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-    h1, h2, h3, p { overflow-wrap: anywhere; }
-    h2 { font-family: var(--ngx-font-heading); font-size: 1rem; margin: 0 0 8px; }
-    h3 { font-size: 0.85rem; }
-    p { font-size: 0.85rem; line-height: 1.6; }
-    .labs-journey__muted, .labs-journey__subtitle { color: var(--ngx-color-muted); }
-    .labs-journey__eyebrow { color: var(--ngx-color-primary); font: var(--ngx-font-label); font-size: 0.65rem; }
-    .labs-journey__state { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 16px; }
-    .labs-journey__banner { margin: 0; padding: 8px 12px; border-left: 2px solid var(--ngx-color-primary); background: var(--ngx-color-surface-high); }
-    .labs-journey__banner--error { color: var(--ngx-color-error); border-color: currentColor; }
-    .labs-journey__form { display: grid; gap: 12px; }
-    .labs-journey__meta-grid, .labs-journey__value-grid, .labs-journey__row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .labs-journey__metadata { margin: 12px 0; }
-    .labs-journey__metadata dt { color: var(--ngx-color-muted); font-size: 0.7rem; }
-    .labs-journey__metadata dd { margin: 4px 0 12px; overflow-wrap: anywhere; }
-    mat-form-field { width: 100%; min-width: 0; }
-    details { border: 1px solid var(--ngx-color-border); padding: 8px; margin-block: 8px; min-width: 0; }
-    summary { cursor: pointer; font-size: 0.85rem; }
-    .labs-journey__prose { overflow-wrap: anywhere; line-height: 1.65; }
-    :where(a, button, summary):focus-visible { outline: 2px solid var(--ngx-color-primary); outline-offset: 2px; }
-    @media (max-width: 720px) {
-      ngx-action-bar { --ngx-action-bar-top: var(--labs-toolbar-top, 76px); }
-      ngx-action-bar a, ngx-action-bar button { min-width: 0; padding-inline: 8px; font-size: 0.7rem; }
-      .labs-journey__page { padding: 0.5rem; }
-      .labs-journey__meta-grid, .labs-journey__value-grid, .labs-journey__row-2 { grid-template-columns: minmax(0, 1fr); }
-    }
-    .labs-catalog__workspace { grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-    .labs-journey__filters { display: grid; gap: 16px; }
-    .labs-catalog__switch { display: none; }
-    @media (max-width: 1000px) {
-      .labs-catalog__workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
-      .labs-catalog__switch { display: flex; }
-      .labs-catalog__switch button[aria-pressed='true'] { background: var(--ngx-color-surface-high); }
-      ngx-labs-panel { grid-row: 2; grid-column: 1; }
-      .labs-catalog__hidden { display: none; }
-    }
-
-  `],
+  imports: [RouterLink, DatePipe, TitleCasePipe, WorkshopPickerComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="lab__heading">
+      <div>
+        <div class="lab__kicker">Publisher　 /　 Coding labs</div>
+        <h1>Coding labs</h1>
+      </div>
+      <a class="lab__primary" routerLink="new">＋　New lab</a>
+    </header>
+    <form
+      [formGroup]="vm.filtersForm"
+      class="catalog__filters"
+      [class.catalog__filters--open]="expanded()"
+      aria-label="Filter coding labs"
+    >
+      <label class="lab__field"
+        >Search labs<input
+          type="search"
+          class="lab__input"
+          formControlName="q"
+          placeholder="Search by title"
+      /></label>
+      <button
+        type="button"
+        class="lab__link catalog__toggle"
+        (click)="expanded.set(!expanded())"
+        [attr.aria-expanded]="expanded()"
+      >
+        Filters {{ expanded() ? '−' : '+' }}
+      </button>
+      <ngx-workshop-picker [optional]="true" [control]="vm.filtersForm.controls.workshopId" />
+      <label class="lab__field"
+        >Status<select class="lab__input" formControlName="status">
+          <option value="">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+          <option value="archived">Archived</option>
+        </select></label
+      >
+      <label class="lab__field"
+        >Tag<input
+          class="lab__input"
+          placeholder="All tags"
+          formControlName="tag"
+          type="search"
+      /></label>
+      <button type="button" class="lab__link" (click)="clear()">Clear filters</button>
+    </form>
+    @if (vm.loading()) {
+      <p role="status">Loading coding labs…</p>
+    } @else if (vm.error()) {
+      <p role="alert">{{ vm.error() }}</p>
+      <button class="lab__link" (click)="vm.reload()">Retry</button>
+    } @else if (!vm.labs().length) {
+      <section class="lab__card lab__panel lab__stack">
+        <h2>{{ vm.hasFilters() ? 'No matching labs' : 'Create your first coding lab' }}</h2>
+        @if (vm.hasFilters()) {
+          <button class="lab__outline" (click)="clear()">Clear filters</button>
+        } @else {
+          <a routerLink="new" class="lab__primary">New lab</a>
+        }
+      </section>
+    } @else {
+      <div class="lab__grid catalog__body">
+        <section class="lab__card">
+          <header class="lab__spread">
+            <div class="lab__row">
+              <h2>Challenges</h2>
+              <span class="lab__chip">{{ vm.labs().length }} labs</span>
+            </div>
+            <div class="lab__row">
+              <button class="lab__link" (click)="vm.sort()">
+                {{ vm.ascending() ? 'Oldest first ↑' : 'Updated recently ↓' }}</button
+              ><button class="lab__link" aria-label="Refresh labs" (click)="vm.reload()">
+                ↻
+              </button>
+            </div>
+          </header>
+          <div class="catalog__row lab__kicker">
+            <span>Lab</span><span>Level</span><span>Status</span><span>Updated</span>
+          </div>
+          @for (lab of vm.visible(); track lab._id) {
+            <button
+              class="catalog__row"
+              [attr.aria-pressed]="lab === vm.selected()"
+              (click)="vm.select(lab)"
+            >
+              <span
+                ><strong>{{ lab.title }}</strong
+                ><small>{{ directory.name(lab.workshopId) }}</small></span
+              >
+              <span>{{ lab.difficulty || '—' | titlecase }}</span>
+              <span
+                class="lab__chip"
+                [class.lab__success]="lab.status === 'published'"
+                [class.lab__warning]="lab.status === 'draft'"
+                >{{ lab.status | titlecase }}</span
+              >
+              <span>{{ lab.updatedAt | date: 'MMM d' }}</span
+              ><span class="lab__link">›</span>
+            </button>
+            @if (lab === vm.selected()) {
+              <div class="catalog__mobile lab__row">
+                @if (lab.status !== 'archived') {
+                  <a class="lab__primary" [routerLink]="[lab._id, 'editor']">{{
+                    lab.currentDraftVersionId ? 'Continue editing' : 'Start draft'
+                  }}</a>
+                }
+                <a class="lab__outline" [routerLink]="[lab._id]">Overview</a>
+              </div>
+            }
+          }
+          <footer class="lab__spread">
+            <small
+              >{{ vm.page() * vm.pageSize + 1 }}–{{
+                vm.page() * vm.pageSize + vm.visible().length
+              }}
+              of {{ vm.labs().length }} labs</small
+            >
+            <div class="lab__row">
+              <button
+                class="lab__link"
+                aria-label="Previous page"
+                [disabled]="!vm.page()"
+                (click)="vm.showPage(vm.page() - 1)"
+              >
+                ←
+              </button>
+              {{ vm.page() + 1 }} / {{ vm.pageCount()
+              }}<button
+                class="lab__link"
+                aria-label="Next page"
+                [disabled]="vm.page() + 1 >= vm.pageCount()"
+                (click)="vm.showPage(vm.page() + 1)"
+              >
+                →
+              </button>
+            </div>
+          </footer>
+        </section>
+        @if (vm.selected(); as lab) {
+          <aside class="lab__card lab__stack lab__panel" aria-live="polite">
+            <div class="lab__spread">
+              <span class="lab__kicker">{{ directory.name(lab.workshopId) }}</span
+              ><span class="lab__chip">{{
+                lab.status === 'archived'
+                  ? 'Archived'
+                  : vm.draft()
+                    ? 'Draft v' + vm.draft()?.versionNumber
+                    : (lab.status | titlecase)
+              }}</span>
+            </div>
+            <h2>{{ lab.title }}</h2>
+            <p class="lab__muted">
+              {{ lab.difficulty || 'Unrated' | titlecase }} ·
+              {{ lab.estimatedMinutes ? lab.estimatedMinutes + ' min' : 'Duration not set' }}
+              @if (vm.draft() || vm.release()) {
+                ·
+                {{
+                  (vm.draft() || vm.release())?.language === 'typescript'
+                    ? 'TypeScript'
+                    : 'JavaScript'
+                }}
+              }
+            </p>
+            @if (lab.status !== 'archived') {
+              <div class="lab__line lab__stack">
+                <h3>Current draft</h3>
+                <p>
+                  {{
+                    vm.draft()
+                      ? 'Version ' + vm.draft()?.versionNumber
+                      : lab.currentDraftVersionId
+                        ? 'In progress'
+                        : 'No active draft'
+                  }}
+                  · Updated {{ lab.updatedAt | date: 'mediumDate' }}
+                </p>
+                <div class="lab__row">
+                  @for (tag of lab.tags; track $index) {
+                    <span class="lab__chip">{{ tag }}</span>
+                  }
+                </div>
+              </div>
+            }
+            <div class="lab__line lab__stack">
+              <h3>Published version</h3>
+              <p class="lab__muted">
+                {{
+                  lab.latestPublishedVersionId
+                    ? (vm.release() ? 'Version ' + vm.release()?.versionNumber : 'A release') +
+                      ' is available to workshops.'
+                    : 'No published version yet.'
+                }}
+                @if (lab.currentDraftVersionId) {
+                  Draft changes stay private until you publish.
+                }
+              </p>
+              <a class="lab__link" [routerLink]="[lab._id]">View version history →</a>
+            </div>
+            <div class="lab__row catalog__buttons">
+              @if (lab.status !== 'archived') {
+                <a class="lab__primary" [routerLink]="[lab._id, 'editor']">{{
+                  lab.currentDraftVersionId
+                    ? 'Continue editing'
+                    : lab.latestPublishedVersionId
+                      ? 'Start next draft'
+                      : 'Open editor'
+                }}</a>
+              }
+              <a class="lab__outline" [routerLink]="[lab._id]">Overview</a>
+            </div>
+          </aside>
+        }
+      </div>
+    }
+  `,
+  styles: [
+    `
+      .catalog__filters {
+        display: grid;
+        grid-template-columns: 1.45fr 1.1fr 0.8fr 0.7fr auto;
+        align-items: end;
+        gap: 20px;
+        margin-bottom: 28px;
+      }
+      .catalog__body {
+        --left: 1.68fr;
+        align-items: stretch;
+      }
+      section > header,
+      footer {
+        padding: 16px var(--gap);
+      }
+      .catalog__row {
+        display: grid;
+        width: 100%;
+        padding: 12px var(--gap);
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr) 12% 17% 13% 14px;
+        align-items: center;
+        text-align: left;
+        font-size: 15px;
+        border-bottom: var(--rule);
+      }
+      .catalog__row.lab__kicker {
+        font-size: 13px;
+        color: var(--muted);
+        background: var(--soft);
+      }
+      .catalog__row[aria-pressed='true'],
+      .catalog__row:hover {
+        background: var(--soft);
+        color: var(--link);
+        box-shadow: inset 4px 0 var(--ngx-color-primary);
+      }
+      small {
+        color: var(--muted);
+        display: block;
+        font-size: 14px;
+      }
+      .lab__chip {
+        justify-self: start;
+      }
+      aside h2 {
+        font-size: 32px;
+      }
+      aside .lab__link {
+        align-self: start;
+      }
+      .catalog__buttons {
+        margin-top: auto;
+      }
+      .catalog__buttons a {
+        flex: auto;
+      }
+      .catalog__toggle.lab__link,
+      .catalog__mobile.lab__row {
+        display: none;
+      }
+      @media (max-width: 1000px) {
+        .catalog__filters {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 940px) {
+        .catalog__body {
+          display: flex;
+          flex-direction: column;
+        }
+        aside.lab__stack {
+          display: none;
+        }
+        .catalog__mobile.lab__row {
+          display: flex;
+          padding: 12px;
+        }
+      }
+      @media (max-width: 610px) {
+        .catalog__filters:not(.catalog__filters--open) > :nth-child(n + 3) {
+          display: none;
+        }
+        .catalog__toggle.lab__link {
+          display: flex;
+          justify-content: start;
+        }
+        .catalog__filters {
+          gap: 12px;
+        }
+        .catalog__filters label:first-child,
+        .catalog__filters ngx-workshop-picker {
+          grid-column: 1/-1;
+        }
+        .catalog__row.lab__kicker,
+        .catalog__row > span:nth-child(2),
+        .catalog__row > span:nth-child(4) {
+          display: none;
+        }
+        .catalog__row {
+          grid-template-columns: 1fr auto 12px;
+        }
+        .catalog__buttons a {
+          padding-inline: 9px;
+        }
+      }
+    `,
+  ],
 })
 export class CodingLabsCatalogPage {
-  readonly pane = signal<'filters' | 'labs'>('labs');
+  readonly expanded = signal(false);
+  readonly picker = viewChild(WorkshopPickerComponent);
+  clear() {
+    this.picker()?.reset();
+    this.vm.clearFilters();
+  }
   readonly vm = inject(CodingLabsCatalogViewModel);
+  readonly directory = inject(WorkshopDirectory);
 }

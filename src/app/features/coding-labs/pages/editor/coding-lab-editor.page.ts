@@ -1,267 +1,316 @@
-import { signal } from '@angular/core';
-import { NgxActionBar, NgxInlineStatus } from '@tmdjr/ngx-workshop-design-system';
-import { LabsPanelComponent } from '../../components/labs-panel.component';
-import { LabsViewportDirective } from '../../components/labs-viewport.directive';
-import { NgxButton } from '@tmdjr/ngx-workshop-design-system';
 import {
-  ChangeDetectionStrategy,
   Component,
+  ChangeDetectionStrategy,
   HostListener,
   inject,
+  viewChild,
+  signal,
+  effect,
+  ElementRef,
 } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
-import { EditorCodeComponent } from './editor-code.component';
-import { EditorPreviewComponent } from './editor-preview.component';
-import { EditorProblemComponent } from './editor-problem.component';
-import { EditorTestsComponent } from './editor-tests.component';
-import { VerificationResultsComponent } from './verification-results.component';
-
+import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { CodingLabEditorViewModel } from './coding-lab-editor.view-model';
-
+import { EditorCodeComponent } from './editor-code.component';
+import { EditorProblemComponent } from './editor-problem.component';
+import { EditorTestsComponent, CaseIndex } from './editor-tests.component';
+import { EditorPreviewComponent } from './editor-preview.component';
+import { VerificationResultsComponent } from './verification-results.component';
+import {
+  PublishReviewComponent,
+  PublishChecksComponent,
+  StudioTab,
+} from './publish-review.component';
+import { WorkshopDirectory } from '../../state/workshop-directory.store';
 @Component({
-  host: { class: 'ngx-design-system ngx-labs-design' },
   selector: 'ngx-coding-lab-editor-page',
-  standalone: true,
   providers: [CodingLabEditorViewModel],
-  imports: [NgxActionBar, NgxInlineStatus, LabsPanelComponent, LabsViewportDirective,NgxButton,
-    ReactiveFormsModule,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
     RouterLink,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    MatIconModule,
-    VerificationResultsComponent,
-    EditorProblemComponent,
     EditorCodeComponent,
+    EditorProblemComponent,
     EditorTestsComponent,
     EditorPreviewComponent,
+    VerificationResultsComponent,
+    PublishReviewComponent,
+    PublishChecksComponent,
   ],
   template: `
-    <ngx-action-bar [heading]="vm.labTitle() || 'Challenge studio'">
-      <ngx-inline-status ngxActionBarIndicators [label]="vm.published() ? 'Published · read only' : vm.dirty() ? 'Unsaved changes' : 'Draft · saved'" [tone]="vm.dirty() ? 'warning' : 'neutral'" />
-      <a mat-button ngxButton surface="outline" [routerLink]="['..']" aria-label="Challenge overview"><mat-icon>arrow_back</mat-icon><span class="lab-editor__back-label">Overview</span></a>
-      @if (vm.versionId() && !vm.loading()) {
-        <div class="labs-journey__actions">
-              <button
-                mat-stroked-button ngxButton surface="outline"
-                (click)="vm.saveDraft()"
-                [disabled]="!!vm.busy() || vm.published()"
-              >
+    @let tab = vm.tab();
+    @let lab = vm.lab();
+    @let workshop = directory.name(lab?.workshopId || '');
+    @let run = vm.verification();
+    @let locked = !!vm.busy() || vm.published();
+    <div class="lab__stack">
+      <div class="lab__row">
+        <a class="lab__link" routerLink="../..">← Coding labs</a
+        ><a routerLink=".." class="lab__kicker">/　{{ workshop || 'Overview' }}</a>
+      </div>
+      @if (vm.loading()) {
+        <p role="status">Opening draft…</p>
+      } @else if (!vm.versionId()) {
+        <p role="alert">{{ vm.error() }}</p>
+        <button class="lab__outline" (click)="vm.load()">Retry</button>
+      } @else {
+        <header class="lab__spread">
+          <div class="lab__row">
+            <h1>{{ tab === 'review' ? 'Review and publish' : vm.labTitle() }}</h1>
+            <span class="lab__chip lab__warning"
+              >{{ vm.published() ? 'Published' : 'Draft' }} v{{ vm.versionNumber() }}</span
+            ><small>{{ vm.dirty() ? 'Unsaved changes' : 'Saved' }}</small>
+          </div>
+          @if (tab !== 'review') {
+            <div class="lab__row labs-journey__actions">
+              <button class="lab__outline" [disabled]="locked" (click)="vm.saveDraft()">
                 {{ vm.busy() === 'save' ? 'Saving…' : 'Save draft' }}
               </button>
-              <button
-                mat-stroked-button ngxButton surface="outline"
-                (click)="vm.verifyReference()"
-                [disabled]="!!vm.busy() || vm.published()"
-              >
-                {{
-                  vm.busy() === 'verify'
-                    ? 'Running tests…'
-                    : 'Verify solution'
-                }}
+              <button class="lab__outline" [disabled]="locked" (click)="vm.verifyReference()">
+                {{ vm.busy() === 'verify' ? 'Running…' : 'Verify solution' }}
               </button>
-              <button
-                mat-flat-button ngxButton surface="outline"
-                (click)="vm.publishDraft()"
-                [disabled]="!!vm.busy() || vm.published()"
-              >
-                {{
-                  vm.busy() === 'publish'
-                    ? 'Verifying & publishing…'
-                    : 'Publish'
-                }}
+              <button class="lab__primary" [disabled]="locked" (click)="go('review')">
+                Review &amp; publish
               </button>
             </div>
-      }
-    </ngx-action-bar>
-    <section class="labs-journey__page">
-      <div class="labs-journey__wrapper lab-editor__editor-page" ngxLabsViewport>
-        @if (vm.loading()) {
-          <div class="labs-journey__state" role="status">
-            <mat-spinner
-              diameter="32"
-              aria-label="Loading challenge"
-            />
-            <p>Loading your challenge…</p>
-          </div>
-        } @else if (!vm.versionId()) {
-          <div class="labs-journey__state" role="alert">
-            <p>{{ vm.error() }}</p>
-            <button mat-button ngxButton surface="glass" (click)="vm.load()">Retry</button>
-          </div>
-        } @else {
-          @if (vm.error()) {
-            <p
-              class="labs-journey__banner labs-journey__banner--error"
-              role="alert"
-            >
-              {{ vm.error() }}
-            </p>
+          } @else {
+            <button class="lab__link" [disabled]="locked" (click)="go(previous())">
+              ← Return to editor
+            </button>
           }
-          @if (vm.notice()) {
-            <p class="labs-journey__banner" role="status">
-              {{ vm.notice() }}
-            </p>
-          }
-          @if (vm.published()) {
-            <p class="labs-journey__banner">
-              This version is published and read only.
-              <a mat-button ngxButton surface="glass" [routerLink]="['..']"
-                >Return to overview to start the next version</a
-              >
-            </p>
-          }
-          <div class="lab-editor__switch" role="group" aria-label="Studio panels"><button mat-button [attr.aria-pressed]="pane() === 'editor'" (click)="pane.set('editor')">Editor</button><button mat-button [attr.aria-pressed]="pane() === 'checks'" (click)="pane.set('checks')">Publish checks</button></div>
-          <div class="lab-editor__workspace">
-            <div class="lab-editor__authoring" [class.lab-editor__hidden]="pane() !== 'editor'">
-              <nav class="lab-editor__tabs" aria-label="Authoring sections">
-                @for (label of sections; track $index) { <button mat-button type="button" [attr.aria-pressed]="section() === $index" (click)="section.set($index)">{{ label }}</button> }
-              </nav>
-              <ngx-labs-panel [heading]="sections[section()]" [eyebrow]="'CODING LABS / VERSION ' + vm.versionNumber()" background="grid" [resetKey]="section()">
-            <form [formGroup]="vm.form">
-
-                <div [hidden]="section() !== 0"
-                  ><ngx-editor-problem [form]="vm.form"
-                /></div>
-                <div [hidden]="section() !== 1"
-                  ><ngx-editor-code [form]="vm.form"
-                /></div>
-                <div [hidden]="section() !== 2"
-                  ><ngx-editor-tests
-                    [disabled]="!!vm.busy() || vm.published()"
-                    [form]="vm.form"
-                    (add)="vm.addTest($event)"
-                    (remove)="
-                      vm.removeTest($event.suite, $event.index)
-                    "
-                    (jsonErrors)="
-                      vm.setJsonErrors(
-                        $event.suite,
-                        $event.index,
-                        $event.errors
-                      )
-                    "
-                /></div>
-                <div [hidden]="section() !== 3"
-                  ><ngx-editor-preview
-                    [value]="vm.preview()"
-                    [title]="vm.labTitle()"
-                    [language]="vm.form.controls.language.value"
-                /></div>
-
-            </form>
-              </ngx-labs-panel>
-            </div>
-            <ngx-labs-panel heading="Publish checks" eyebrow="CODING LABS / VERIFICATION" shape="beveled" tone="secondary" [class.lab-editor__hidden]="pane() !== 'checks'">
-            <details [open]="!vm.verification()"><summary>Publish checklist</summary>
-            <aside class="lab-editor__checklist">
-              <p class="labs-journey__eyebrow">PUBLISH CHECKLIST</p>
-              <h2>Make it teachable.</h2>
-              <p>1. Describe the problem and constraints.</p>
-              <p>2. Provide a useful starting point.</p>
-              <p>3. Cover examples and edge cases.</p>
-              <p>4. Verify your reference solution.</p>
-              <hr />
-              <p>
-                Publishing saves your edits and runs every test again.
-                Published versions stay unchanged; future edits start
-                a new draft.
-              </p>
-              @if (vm.verification(); as run) {
-                <div
-                  class="lab-editor__run-summary"
-                  [class.lab-editor__result--failed]="!run.passed"
-                  role="status"
-                >
-                  <strong
-                    >{{ run.passedTests }} /
-                    {{ run.totalTests }}</strong
-                  >
-                  <p>tests passed · {{ run.durationMs }} ms</p>
-                </div>
-              }
-            </aside></details>
-            <ngx-verification-results [verification]="vm.verification()" />
-            @if (!vm.verification()) { <p class="labs-journey__muted">Verify your solution to see per-test results here.</p> }
-            </ngx-labs-panel>
+        </header>
+        @if (vm.error()) {
+          <div class="lab__note lab__spread" role="alert">
+            {{ vm.error() }}
+            @if (vm.conflict()) {
+              <button class="lab__link" (click)="conflict.showModal()">Resolve conflict</button>
+            }
           </div>
         }
+        @if (vm.notice()) {
+          <p role="status" class="lab__note">{{ vm.notice() }}</p>
+        }
+        @if (tab !== 'review') {
+          <nav class="lab__tabs" aria-label="Authoring sections">
+            @for (t of tabs; track t.id) {
+              <button
+                [attr.aria-pressed]="tab === t.id || (t.id === 'starter' && tab === 'solution')"
+                (click)="go(t.id)"
+              >
+                {{ t.label }}
+              </button>
+            }
+            <span
+              class="lab__chip"
+              [class.lab__success]="run?.passed"
+              [class.lab__error]="run && !run.passed"
+              >{{
+                run
+                  ? run.passedTests + ' of ' + run.totalTests + ' passed'
+                  : vm.busy() === 'verify'
+                    ? 'Running tests…'
+                    : 'Verification needed'
+              }}</span
+            >
+          </nav>
+        }
+        <div [hidden]="tab !== 'problem'">
+          <ngx-editor-problem
+            [form]="vm.form"
+            [title]="vm.labTitle()"
+            [prompt]="vm.preview().promptMarkdown"
+            (go)="go($event)"
+          >
+            <ngx-publish-checks [checks]="vm.checks()" [busy]="locked" (go)="check($event)" />
+          </ngx-editor-problem>
+        </div>
+        <div [hidden]="tab !== 'starter' && tab !== 'solution'">
+          <ngx-editor-code
+            [form]="vm.form"
+            [solution]="tab === 'solution'"
+            (solutionChange)="go($event ? 'solution' : 'starter')"
+            (next)="go('tests')"
+          >
+            @if (run && !run.passed) {
+              <button class="lab__link" (click)="go('results')">Inspect failed tests →</button>
+            }
+          </ngx-editor-code>
+        </div>
+        <div [hidden]="tab !== 'tests'">
+          <ngx-editor-tests
+            (replacing)="vm.markPendingReplacement()"
+            [form]="vm.form"
+            [entry]="vm.form.controls.runner.controls.entryFnName.value"
+            [disabled]="locked"
+            [sampleErrors]="vm.sampleJsonErrors()"
+            [hiddenErrors]="vm.hiddenJsonErrors()"
+            (move)="vm.moveTest($event)"
+            (verify)="vm.verifyReference()"
+            (add)="vm.addTest($event)"
+            (remove)="vm.removeTest($event.suite, $event.index)"
+            (jsonErrors)="vm.setJsonErrors($event.suite, $event.index, $event.errors)"
+          />
+        </div>
+        @switch (tab) {
+          @case ('results') {
+            @if (run) {
+              <ngx-verification-results
+                [verification]="run"
+                [samples]="vm.sampleTests.getRawValue()"
+                [hidden]="vm.hiddenTests.getRawValue()"
+                [language]="vm.form.controls.language.value"
+                (open)="openCase($event)"
+                (fix)="go('solution')"
+                (preview)="go('preview')"
+                (retry)="vm.verifyReference()"
+              />
+            } @else if (vm.busy()) {
+              <p role="status">Saving and running the reference solution…</p>
+            } @else {
+              <ngx-publish-checks [checks]="vm.checks()" [busy]="locked" (go)="check($event)" />
+            }
+          }
+          @case ('preview') {
+            <ngx-editor-preview
+              [title]="vm.labTitle()"
+              [value]="vm.preview()"
+              [entry]="vm.form.controls.runner.controls.entryFnName.value"
+              [difficulty]="lab?.difficulty || ''"
+              [minutes]="lab?.estimatedMinutes"
+              [hints]="vm.form.controls.hints.value"
+              [language]="vm.form.controls.language.value"
+              (review)="go('review')"
+              (results)="go('results')"
+            />
+          }
+          @case ('review') {
+            <ngx-publish-review
+              [form]="vm.form"
+              [title]="vm.labTitle()"
+              [version]="vm.versionNumber()"
+              [workshop]="workshop"
+              [checks]="vm.checks()"
+              [busy]="locked"
+              (go)="check($event)"
+              (publish)="vm.publishDraft()"
+            />
+          }
+        }
+      }
+    </div>
+    <dialog #conflict aria-labelledby="conflict-title" (close)="vm.conflict.set(false)">
+      <div class="lab__stack">
+        <h2 id="conflict-title">This draft changed elsewhere</h2>
+        <p>
+          Copy your edits before reloading. Opening the latest saved draft will replace your
+          local changes.
+        </p>
+        <button class="lab__outline" (click)="copy()">{{ copyStatus() }}</button>
+        <div class="lab__spread">
+          <button class="lab__link" (click)="conflict.close()">Keep editing</button
+          ><button class="lab__primary" (click)="conflict.close(); vm.load()">
+            Open latest saved draft
+          </button>
+        </div>
       </div>
-    </section>
+    </dialog>
   `,
-  styles: [`
-    :host { display: block; min-width: 0; background: var(--ngx-color-canvas); color: var(--ngx-color-text); }
-    ngx-action-bar { --ngx-action-bar-top: var(--labs-toolbar-top, 96px); }
-    .labs-journey__page { padding: 1rem; }
-    .labs-journey__wrapper { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 1rem; }
-    .labs-journey__panel { min-width: 0; padding: 0; }
-    .labs-journey__section-header, .labs-journey__actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-    h1, h2, h3, p { overflow-wrap: anywhere; }
-    h2 { font-family: var(--ngx-font-heading); font-size: 1rem; margin: 0 0 8px; }
-    h3 { font-size: 0.85rem; }
-    p { font-size: 0.85rem; line-height: 1.6; }
-    .labs-journey__muted, .labs-journey__subtitle { color: var(--ngx-color-muted); }
-    .labs-journey__eyebrow { color: var(--ngx-color-primary); font: var(--ngx-font-label); font-size: 0.65rem; }
-    .labs-journey__state { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 16px; }
-    .labs-journey__banner { margin: 0; padding: 8px 12px; border-left: 2px solid var(--ngx-color-primary); background: var(--ngx-color-surface-high); }
-    .labs-journey__banner--error { color: var(--ngx-color-error); border-color: currentColor; }
-    .labs-journey__form { display: grid; gap: 12px; }
-    .labs-journey__meta-grid, .labs-journey__value-grid, .labs-journey__row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .labs-journey__metadata { margin: 12px 0; }
-    .labs-journey__metadata dt { color: var(--ngx-color-muted); font-size: 0.7rem; }
-    .labs-journey__metadata dd { margin: 4px 0 12px; overflow-wrap: anywhere; }
-    mat-form-field { width: 100%; min-width: 0; }
-    details { border: 1px solid var(--ngx-color-border); padding: 8px; margin-block: 8px; min-width: 0; }
-    summary { cursor: pointer; font-size: 0.85rem; }
-    .labs-journey__prose { overflow-wrap: anywhere; line-height: 1.65; }
-    :where(a, button, summary):focus-visible { outline: 2px solid var(--ngx-color-primary); outline-offset: 2px; }
-    @media (max-width: 720px) {
-      ngx-action-bar { --ngx-action-bar-top: var(--labs-toolbar-top, 76px); }
-      ngx-action-bar a, ngx-action-bar button { min-width: 0; padding-inline: 8px; font-size: 0.7rem; }
-      .labs-journey__page { padding: 0.5rem; }
-      .labs-journey__meta-grid, .labs-journey__value-grid, .labs-journey__row-2 { grid-template-columns: minmax(0, 1fr); }
-    }
-    .lab-editor__editor-page { display: flex; flex-direction: column; gap: 8px; }
-    .lab-editor__workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 1rem; flex: 1; min-height: 0; }
-    .lab-editor__authoring { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-    .lab-editor__tabs { display: flex; gap: 4px; flex-wrap: wrap; padding-bottom: 8px; }
-    .lab-editor__tabs button { min-height: 36px; font-size: 0.75rem; }
-    .lab-editor__tabs button[aria-pressed='true'] { color: var(--ngx-color-primary); background: var(--ngx-color-surface-high); }
-    .lab-editor__checklist { font-size: 0.75rem; }
-    .lab-editor__checklist h2 { font-size: 1rem; }
-    .lab-editor__run-summary { color: var(--ngx-color-success); }
-    .lab-editor__result--failed { color: var(--ngx-color-error); }
-    .lab-editor__switch { display: none; }
-    @media (max-width: 1100px) {
-      .lab-editor__workspace { grid-template-columns: minmax(0, 1fr); }
-      .lab-editor__switch { display: flex; }
-      .lab-editor__switch button[aria-pressed='true'] { background: var(--ngx-color-surface-high); }
-      .lab-editor__authoring, .lab-editor__workspace > ngx-labs-panel { grid-column: 1; grid-row: 1; }
-      .lab-editor__hidden { display: none; }
-    }
-    @media (max-width: 720px) {
-      .lab-editor__back-label { display: none; }
-      ngx-action-bar { gap: 4px; }
-      .labs-journey__actions { gap: 4px; }
-      .labs-journey__actions button { font-size: 0.65rem; padding-inline: 6px; }
-      .lab-editor__tabs { gap: 0; padding-bottom: 4px; }
-      .lab-editor__tabs button { padding-inline: 6px; font-size: 0.65rem; flex: 1; }
-    }
-
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      h1 {
+        font-size: clamp(27px, 2.8vw, 39px);
+      }
+      .lab__tabs span {
+        margin-left: auto;
+      }
+      :host > .lab__stack {
+        gap: 20px;
+      }
+      @media (max-width: 720px) {
+        .labs-journey__actions button {
+          flex: auto;
+          font-size: 14px;
+        }
+        .lab__tabs span {
+          margin-left: 0;
+        }
+        .lab__tabs {
+          gap: 3px;
+        }
+        .lab__tabs button {
+          min-height: 44px;
+        }
+      }
+    `,
+  ],
 })
 export class CodingLabEditorPage {
-  readonly pane = signal<'editor' | 'checks'>('editor');
-  readonly section = signal(0);
-  readonly sections = ['Problem', 'Code', 'Test cases', 'Learner preview'];
   readonly vm = inject(CodingLabEditorViewModel);
+  readonly directory = inject(WorkshopDirectory);
+  readonly tabs = [
+    { id: 'problem', label: 'Problem' },
+    { id: 'starter', label: 'Code' },
+    { id: 'tests', label: 'Test cases' },
+    { id: 'results', label: 'Results' },
+    { id: 'preview', label: 'Learner preview' },
+  ] as const;
+  readonly previous = signal<StudioTab>('problem');
+  readonly copyStatus = signal('Copy my draft');
+  readonly tests = viewChild(EditorTestsComponent);
+  readonly conflict = viewChild<ElementRef<HTMLDialogElement>>('conflict');
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  constructor() {
+    effect(() => {
+      if (this.vm.conflict()) this.conflict()?.nativeElement.showModal();
+    });
+    effect(() => {
+      if (this.vm.published())
+        this.router.navigate(['..'], {
+          relativeTo: this.route,
+          queryParams: { published: this.vm.versionId() },
+          replaceUrl: true,
+        });
+    });
+  }
+  go(next: StudioTab) {
+    if (next === 'review') this.previous.set(this.vm.tab());
+    this.vm.tab.set(next);
+    if (next === 'tests') {
+      for (const suite of ['sample', 'hidden'] as const) {
+        const group = suite === 'sample' ? this.vm.sampleTests : this.vm.hiddenTests;
+        const errors =
+          suite === 'sample' ? this.vm.sampleJsonErrors() : this.vm.hiddenJsonErrors();
+        const i = group.controls.findIndex(
+          (c, j) => errors[j]?.length || c.value.kind !== 'io'
+        );
+        if (i >= 0) {
+          this.tests()?.pick(suite, i);
+          break;
+        }
+      }
+    }
+  }
+  check(next: StudioTab) {
+    if (next === 'results' && !this.vm.verification()) this.vm.verifyReference();
+    else this.go(next);
+  }
+  openCase({ suite, index }: CaseIndex) {
+    this.go('tests');
+    this.tests()?.pick(suite, index);
+  }
+  async copy() {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(this.vm.form.getRawValue(), null, 2));
+      this.copyStatus.set('Draft copied');
+    } catch {
+      this.copyStatus.set('Copy failed. Select your edits manually.');
+    }
+  }
   @HostListener('window:beforeunload', ['$event'])
-  beforeUnload(event: BeforeUnloadEvent) {
-    this.vm.beforeUnload(event);
+  beforeUnload(e: BeforeUnloadEvent) {
+    this.vm.beforeUnload(e);
   }
   hasUnsavedChanges() {
     return this.vm.hasUnsavedChanges();

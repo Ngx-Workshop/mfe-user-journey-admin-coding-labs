@@ -60,3 +60,9 @@ See [004 handoff](../specs/004-design-system/handoff.md). All 31 ChromeHeadless 
 ### Build compatibility
 
 Pin @angular-devkit/build-angular to 21.2.26 and override webpack to 5.105.2. Builder 21.2.29 with webpack 5.112.0 reproduced an undefined `trim` failure in license-webpack-plugin 4.0.2 on federation modules. Normal production compilation passes with these pins and emits nonempty `3rdpartylicenses.txt`. Keep extraction enabled; re-evaluate the pins only after a normal build/license check proves compatibility. Regenerate locks with CI's Node 22/npm 10. The migration also passed an npm ci dry run without disturbing the running watcher.
+
+## Coding Labs Editor
+
+The standalone page defaults to Academy light. Mounted routes inherit the admin theme. Production optimizes scripts and styles but skips external font inlining, so a build can run without Google Fonts access. The standalone page requests Material Icons at runtime. Workshop names require the host documents gateway. ID entry works without it.
+
+For a read-only smoke check, inspect a catalog row, open and cancel New lab, then resume an existing draft. Check the sections and review screen. Starting a draft, saving, verifying, publishing and archiving can write data. Exercise those paths with test fixtures or a disposable service.

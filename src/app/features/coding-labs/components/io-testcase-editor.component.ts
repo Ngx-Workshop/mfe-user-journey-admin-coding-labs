@@ -10,22 +10,9 @@ import {
   forwardRef,
   inject,
 } from '@angular/core';
-import {
-  ControlValueAccessor,
-  FormsModule,
-  NG_VALUE_ACCESSOR,
-} from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { CodemirrorEditorComponent } from './codemirror-editor/codemirror-editor.component';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { LabTestCaseDto } from '../models/coding-labs.models';
-import {
-  formatJson,
-  normalizeComparator,
-  tryParseJson,
-} from '../utils/coding-labs-form.utils';
+import { formatJson, normalizeComparator, tryParseJson } from '../utils/coding-labs-form.utils';
 
 interface IoTestcaseJsonError {
   inputJson?: string;
@@ -35,133 +22,79 @@ interface IoTestcaseJsonError {
 @Component({
   selector: 'ngx-io-testcase-editor',
   standalone: true,
-  imports: [
-    FormsModule,
-    ComparatorEditorComponent,
-    JsonValueEditorComponent,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    CodemirrorEditorComponent,
-  ],
-  template: `
-    <div class="io-testcase-editor__test-case">
-      <div class="io-testcase-editor__row io-testcase-editor__header">
-        <mat-form-field
-          appearance="outline"
-          class="io-testcase-editor__name-field"
-        >
-          <mat-label>Test name</mat-label>
-          <input
-            matInput
-            [ngModel]="value.name"
-            (ngModelChange)="onNameChange($event)"
-            [disabled]="disabled"
-          />
-        </mat-form-field>
-        <button
-          mat-icon-button
-          type="button"
-          (click)="remove.emit()"
-          [disabled]="disabled"
-          [attr.aria-label]="'Remove test: ' + value.name"
-        >
-          <mat-icon>delete</mat-icon>
-        </button>
+  imports: [FormsModule, ComparatorEditorComponent, JsonValueEditorComponent],
+  template: `<section class="lab__stack">
+    <div class="lab__spread">
+      <div class="lab__row">
+        <h2>{{ value.name || 'Untitled test' }}</h2>
+        <span class="lab__chip" [class.lab__warning]="suite === 'hidden'">{{
+          suite === 'hidden' ? 'Hidden' : 'Sample'
+        }}</span>
       </div>
+      <button
+        type="button"
+        class="lab__link lab__error"
+        (click)="remove.emit()"
+        [disabled]="disabled"
+      >
+        {{ replacing ? 'Cancel replacement' : 'Remove test' }}
+      </button>
+    </div>
+    <div class="lab__pair">
+      <label class="lab__field"
+        >Test name<input
+          class="lab__input"
+          [ngModel]="value.name"
+          (ngModelChange)="onNameChange($event)"
+          [disabled]="disabled"
+          required
+      /></label>
+      <label class="lab__field"
+        >Visibility<select
+          class="lab__input"
+          [value]="suite"
+          [disabled]="
+            disabled || replacing || !!jsonErrors.inputJson || !!jsonErrors.expectedJson
+          "
+          (change)="move.emit()"
+        >
+          <option value="sample">Sample · Learner visible</option>
+          <option value="hidden">Hidden · Admin only</option>
+        </select></label
+      >
+    </div>
+    <div class="lab__pair">
+      <ngx-json-value-editor
+        label="Input"
+        [value]="inputJson"
+        [disabled]="disabled"
+        [error]="jsonErrors.inputJson"
+        (valueChange)="onInputJsonChange($event)"
+      />
+      <ngx-json-value-editor
+        label="Expected output"
+        [value]="expectedJson"
+        [disabled]="disabled"
+        [error]="jsonErrors.expectedJson"
+        (valueChange)="onExpectedJsonChange($event)"
+      />
+    </div>
+    <p class="lab__muted">
+      The runner calls {{ entry }}(input) with one JSON value. Use an object for multiple
+      arguments.
+    </p>
+    <div class="lab__pair">
       <ngx-comparator-editor
         [comparator]="comparator"
         [disabled]="disabled"
         (change)="updateComparator($event.key, $event.value)"
       />
-      <div class="io-testcase-editor__json-grid">
-        <ngx-json-value-editor
-          label="Input JSON"
-          caption="Input JSON — passed as one argument"
-          [value]="inputJson"
-          [disabled]="disabled"
-          [error]="jsonErrors.inputJson"
-          (valueChange)="onInputJsonChange($event)"
-        />
-        <ngx-json-value-editor
-          label="Expected JSON"
-          [value]="expectedJson"
-          [disabled]="disabled"
-          [error]="jsonErrors.expectedJson"
-          (valueChange)="onExpectedJsonChange($event)"
-        />
-      </div>
-      @if (showUnitTestCode) {
-        <div>
-          <label class="io-testcase-editor__label"
-            >Optional Unit Test Code</label
-          >
-          <ngx-codemirror-editor
-            [language]="language"
-            [readOnly]="disabled"
-            [value]="value.testCode ?? ''"
-            (valueChange)="update('testCode', $event)"
-          ></ngx-codemirror-editor>
-        </div>
-      }
+      <small class="lab__muted"
+        >Use strict equality for primitive values and deep equality for arrays and
+        objects.</small
+      >
     </div>
-  `,
-  styles: [
-    `
-      .io-testcase-editor__test-case > * { min-width: 0; }
-      .io-testcase-editor__test-case {
-        box-sizing: border-box;
-        min-width: 0;
-        grid-template-columns: minmax(0, 1fr);
-        display: grid;
-        gap: 12px;
-        padding: 12px;
-        border: 1px solid var(--ngx-color-border);
-        border-radius: 8px;
-      }
-      .io-testcase-editor__row {
-        display: flex;
-        gap: 12px;
-        align-items: center;
-      }
-      .io-testcase-editor__header {
-        justify-content: space-between;
-      }
-      :host,
-      .io-testcase-editor__json-grid > div {
-        min-width: 0;
-      }
-      .io-testcase-editor__name-field {
-        min-width: 0;
-        flex: 1;
-      }
-      .io-testcase-editor__comparator-row {
-        flex-wrap: wrap;
-      }
-      .io-testcase-editor__json-grid {
-        display: grid;
-        gap: 12px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .io-testcase-editor__label {
-        display: block;
-        margin-bottom: 6px;
-        font-size: 0.85rem;
-        color: var(--ngx-color-muted);
-      }
-      .labs-journey__error {
-        color: var(--ngx-color-error);
-        font-size: 0.8rem;
-        margin: 6px 0 0;
-      }
-      @media (max-width: 960px) {
-        .io-testcase-editor__json-grid {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-    `,
-  ],
+  </section>`,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -172,11 +105,12 @@ interface IoTestcaseJsonError {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IoTestcaseEditorComponent implements ControlValueAccessor {
-  @Input() language: 'typescript' | 'javascript' = 'typescript';
-  @Input() showUnitTestCode = false;
+  @Input() entry = 'solve';
+  @Input() suite: 'sample' | 'hidden' = 'sample';
+  @Input() replacing = false;
+  @Output() readonly move = new EventEmitter<void>();
   @Output() readonly remove = new EventEmitter<void>();
-  @Output() readonly jsonErrorsChange =
-    new EventEmitter<IoTestcaseJsonError>();
+  @Output() readonly jsonErrorsChange = new EventEmitter<IoTestcaseJsonError>();
 
   value: LabTestCaseDto = {
     kind: 'io',
@@ -246,10 +180,7 @@ export class IoTestcaseEditorComponent implements ControlValueAccessor {
     this.validateJson(true);
   }
 
-  updateComparator(
-    key: keyof NonNullable<LabTestCaseDto['comparator']>,
-    value: unknown
-  ): void {
+  updateComparator(key: keyof NonNullable<LabTestCaseDto['comparator']>, value: unknown): void {
     const comparator = {
       ...this.comparator,
       [key]: value,
@@ -257,10 +188,7 @@ export class IoTestcaseEditorComponent implements ControlValueAccessor {
     this.update('comparator', comparator);
   }
 
-  update<K extends keyof LabTestCaseDto>(
-    key: K,
-    value: LabTestCaseDto[K]
-  ): void {
+  update<K extends keyof LabTestCaseDto>(key: K, value: LabTestCaseDto[K]): void {
     this.value = {
       ...this.value,
       [key]: value,
@@ -277,9 +205,7 @@ export class IoTestcaseEditorComponent implements ControlValueAccessor {
       inputJson: inputParsed.ok
         ? undefined
         : 'Enter valid JSON: an object, array, string, number, boolean or null',
-      expectedJson: expectedParsed.ok
-        ? undefined
-        : 'Enter a valid JSON expected result',
+      expectedJson: expectedParsed.ok ? undefined : 'Enter a valid JSON expected result',
     };
 
     this.jsonErrorsChange.emit(this.jsonErrors);
