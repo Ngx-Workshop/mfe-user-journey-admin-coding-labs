@@ -100,6 +100,7 @@ import { WorkshopDirectory } from '../../state/workshop-directory.store';
             }
             <span
               class="lab__chip"
+              [class.lab__warning]="!run"
               [class.lab__success]="run?.passed"
               [class.lab__error]="run && !run.passed"
               >{{
@@ -221,6 +222,12 @@ import { WorkshopDirectory } from '../../state/workshop-directory.store';
       h1 {
         font-size: clamp(27px, 2.8vw, 39px);
       }
+      :host > .lab__stack > .lab__row:first-child {
+        margin-block: -10px;
+      }
+      header .lab__row:first-child {
+        flex: 1 1 440px;
+      }
       .lab__tabs span {
         margin-left: auto;
       }
@@ -231,6 +238,12 @@ import { WorkshopDirectory } from '../../state/workshop-directory.store';
         .labs-journey__actions button {
           flex: auto;
           font-size: 14px;
+        }
+        :host > .lab__stack > .lab__row:first-child {
+          margin-block: -10px;
+        }
+        header .lab__row:first-child {
+          flex: 1 1 440px;
         }
         .lab__tabs span {
           margin-left: 0;

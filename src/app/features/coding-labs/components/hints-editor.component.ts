@@ -1,4 +1,3 @@
-import { NgxButton } from '@tmdjr/ngx-workshop-design-system';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -6,42 +5,34 @@ import {
   forwardRef,
   inject,
 } from '@angular/core';
-import {
-  ControlValueAccessor,
-  FormsModule,
-  NG_VALUE_ACCESSOR,
-} from '@angular/forms';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 
 @Component({
   selector: 'ngx-hints-editor',
   standalone: true,
-  imports: [NgxButton,
-    FormsModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-  ],
+  imports: [FormsModule, MatButtonModule, MatIconModule],
   template: `
     <div class="hints-editor__hints">
+      <div class="lab__spread">
+        <h2>Progressive hints</h2>
+        <button class="lab__link" type="button" (click)="addHint()" [disabled]="disabled">
+          <mat-icon>add</mat-icon>Add hint
+        </button>
+      </div>
+      <p class="lab__muted">Learners can reveal these one at a time.</p>
       @for (hint of hints; track $index) {
         <div class="hints-editor__row">
-          <mat-form-field
-            appearance="outline"
-            class="hints-editor__field"
-          >
-            <mat-label>Hint {{ $index + 1 }}</mat-label>
+          <label class="hints-editor__field">
+            <span class="lab__kicker">{{ ($index + 1).toString().padStart(2, '0') }}</span>
             <input
-              matInput
+              [attr.aria-label]="'Hint ' + ($index + 1)"
               [ngModel]="hint"
               (ngModelChange)="updateHint($index, $event)"
               [disabled]="disabled"
             />
-          </mat-form-field>
+          </label>
           <button
             mat-icon-button
             type="button"
@@ -67,18 +58,10 @@ import { MatInputModule } from '@angular/material/input';
             [attr.aria-label]="'Remove hint ' + ($index + 1)"
             [disabled]="disabled"
           >
-            <mat-icon>delete</mat-icon>
+            <mat-icon>close</mat-icon>
           </button>
         </div>
       }
-      <button
-        mat-stroked-button ngxButton surface="outline"
-        type="button"
-        (click)="addHint()"
-        [disabled]="disabled"
-      >
-        <mat-icon>add</mat-icon> Add Hint
-      </button>
     </div>
   `,
   styles: [
@@ -90,6 +73,9 @@ import { MatInputModule } from '@angular/material/input';
       .hints-editor__row {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto auto auto;
+        padding: 10px 12px;
+        border: var(--rule);
+        border-radius: var(--ngx-radius);
         gap: 8px;
         align-items: center;
       }
@@ -103,7 +89,19 @@ import { MatInputModule } from '@angular/material/input';
         }
       }
       .hints-editor__field {
-        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        color: var(--ink);
+        background: transparent;
+        border: none;
+        font: inherit;
+        padding-block: 8px;
       }
     `,
   ],
@@ -152,9 +150,7 @@ export class HintsEditorComponent implements ControlValueAccessor {
   }
 
   updateHint(index: number, value: string): void {
-    this.hints = this.hints.map((hint, i) =>
-      i === index ? value : hint
-    );
+    this.hints = this.hints.map((hint, i) => (i === index ? value : hint));
     this.emit();
   }
 
@@ -171,9 +167,7 @@ export class HintsEditorComponent implements ControlValueAccessor {
   }
 
   private emit(): void {
-    this.onChange(
-      this.hints.map((hint) => hint.trim()).filter(Boolean)
-    );
+    this.onChange(this.hints.map((hint) => hint.trim()).filter(Boolean));
     this.onTouched();
   }
 }

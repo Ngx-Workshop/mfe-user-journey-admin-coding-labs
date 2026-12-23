@@ -10,6 +10,7 @@ import { WorkshopDirectory } from '../state/workshop-directory.store';
       >Workshop
       <input
         class="lab__input"
+        [attr.aria-describedby]="optional ? null : 'workshop-help'"
         [placeholder]="optional ? 'All workshops' : 'Search by name or paste an ID'"
         [matAutocomplete]="choices"
         [disabled]="control.disabled"
@@ -18,6 +19,11 @@ import { WorkshopDirectory } from '../state/workshop-directory.store';
         (blur)="control.markAsTouched()"
         maxlength="200"
       />
+      @if (!optional) {
+        <small id="workshop-help" class="lab__muted"
+          >Search by workshop name or paste its ID.</small
+        >
+      }
     </label>
     <mat-autocomplete
       #choices="matAutocomplete"
@@ -25,6 +31,9 @@ import { WorkshopDirectory } from '../state/workshop-directory.store';
       [displayWith]="resolve"
       (optionSelected)="choose($event.option.value)"
     >
+      @if (optional) {
+        <mat-option value="">All workshops</mat-option>
+      }
       @for (w of matches(); track w.id) {
         <mat-option [value]="w.id">{{ w.name }} · {{ w.section }}</mat-option>
       }

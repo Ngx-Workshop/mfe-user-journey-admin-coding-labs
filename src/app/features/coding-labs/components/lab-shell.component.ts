@@ -168,6 +168,31 @@ import { RouterOutlet } from '@angular/router';
           border: 1px solid var(--ngx-color-outline);
           border-radius: var(--ngx-radius);
         }
+        .lab__input::placeholder {
+          color: var(--muted);
+          opacity: 1;
+        }
+        select.lab__input {
+          appearance: none;
+        }
+        select.lab__input,
+        input[aria-autocomplete] {
+          padding-right: 40px;
+          background-image:
+            linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+            linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+          background-size: 6px 6px;
+          background-position:
+            right 22px center,
+            right 16px center;
+          background-repeat: no-repeat;
+        }
+        @media (forced-colors: active) {
+          select.lab__input {
+            appearance: auto;
+            background-image: none;
+          }
+        }
         textarea.lab__input {
           resize: vertical;
           field-sizing: content;

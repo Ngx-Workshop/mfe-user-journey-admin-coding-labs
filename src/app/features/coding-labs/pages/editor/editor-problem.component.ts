@@ -20,8 +20,6 @@ import type { EditorForm } from './editor-form';
         rows="9"
         placeholder="What should the learner’s function return?"
       ></textarea>
-      <h2>Progressive hints</h2>
-      <p class="lab__muted">Learners can reveal these one at a time.</p>
       <ngx-hints-editor formControlName="hints" />
       <footer class="lab__spread lab__footer">
         <button class="lab__link" (click)="go.emit('preview')">Preview as a learner →</button
@@ -50,6 +48,12 @@ import type { EditorForm } from './editor-form';
       textarea.lab__input {
         background: var(--soft);
         min-height: 260px;
+        max-height: max(260px, 42vh);
+        overflow: auto;
+      }
+      .lab__markdown {
+        max-height: max(260px, 42vh);
+        overflow: auto;
       }
     `,
   ],

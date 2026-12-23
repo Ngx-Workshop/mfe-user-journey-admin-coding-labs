@@ -9,3 +9,11 @@ The service owns draft conflicts, code execution and immutable publication. Clie
 - Layout and architecture checks passed. Component length remains advisory.
 - All 40 Jasmine tests passed with Angular AOT and a temporary JSDOM runner. The local ChromeHeadless command stopped during build before providing a test result.
 - Production compilation emitted the federation entry and third-party licenses. The npm clean install dry run passed offline.
+
+## Beta UI review · 2026-12-22
+
+Keep workshop ID lookup and free text tag filtering. Suggest known tags and expose four mobile cards per page while preserving the selection on resize. Match status colors and spacing, bound long prompt panels and place Add hint beside the numbered list.
+
+The production build and layout check passed. Tests ran with Angular AOT and Jasmine in JSDOM because local browser serving was unavailable. All 40 Jasmine checks and the architecture check passed. Selection, tag suggestions and page size changes are covered. No lab was saved, verified or published on beta.
+
+The shared header owns the 72px navigation bar and active menu. The admin shell resets scroll between authoring paths. Service contracts are unchanged.

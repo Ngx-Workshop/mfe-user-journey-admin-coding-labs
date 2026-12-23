@@ -25,12 +25,23 @@ export class CodingLabsCatalogViewModel {
 
   readonly page = signal(0);
   readonly ascending = signal(false);
-  readonly pageSize = 7;
-  readonly pageCount = computed(() => Math.ceil(this.labs().length / this.pageSize));
+  readonly pageSize = signal(7);
+  readonly tags = signal<string[]>([]);
+
+  resize(compact: boolean) {
+    const size = compact ? 4 : 7;
+    if (size === this.pageSize()) return;
+    const current = this.selected();
+    this.pageSize.set(size);
+    const index = current ? this.labs().indexOf(current) : -1;
+    const offset = this.ascending() ? this.labs().length - 1 - index : index;
+    this.page.set(index < 0 ? 0 : Math.floor(offset / size));
+  }
+  readonly pageCount = computed(() => Math.ceil(this.labs().length / this.pageSize()));
   readonly visible = computed(() => {
-    const start = this.page() * this.pageSize;
+    const start = this.page() * this.pageSize();
     const rows = this.ascending() ? [...this.labs()].reverse() : this.labs();
-    return rows.slice(start, start + this.pageSize);
+    return rows.slice(start, start + this.pageSize());
   });
   readonly selected = signal<LabEntity | null>(null);
   readonly versions = signal<LabVersionEntity[]>([]);
@@ -79,7 +90,12 @@ export class CodingLabsCatalogViewModel {
         ),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(() => this.showPage(0));
+      .subscribe(() => {
+        const tags = this.labs().flatMap((lab) => lab.tags ?? []);
+        const known = this.hasFilters() ? this.tags() : [];
+        this.tags.set([...new Set([...known, ...tags])].sort());
+        this.showPage(0);
+      });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       this.filtersForm.patchValue(
         {

@@ -46,6 +46,7 @@ describe('Catalog selection', () => {
   it('changes page and discards details from a previous selection', () => {
     const labs = Array.from({ length: 9 }, (_, i) => ({
       _id: String(i),
+      tags: ['shared', i % 2 ? 'arrays' : 'strings'],
       currentDraftVersionId: 'v' + i,
     }));
     const old = new Subject<unknown[]>();
@@ -68,7 +69,14 @@ describe('Catalog selection', () => {
     expect(vm.visible().length).toBe(2);
     expect(vm.selected()?._id).toBe('7');
     expect(vm.draft()?.versionNumber).toBe(3);
+    expect(vm.tags()).toEqual(['arrays', 'shared', 'strings']);
+    vm.resize(true);
+    expect(vm.visible().length).toBe(4);
+    expect(vm.visible()).toContain(vm.selected()!);
+    expect(vm.pageCount()).toBe(3);
     vm.sort();
+    vm.resize(false);
+    expect(vm.page()).toBe(0);
     expect(vm.selected()?._id).toBe('8');
   });
 });
